@@ -40,7 +40,7 @@ After checking your board, wiring, partition layout and backup, use your serial 
 ## Learn and port each feature
 
 - `main/` is the complete board application. It uses the SDK's **public low-level C APIs**, including independent Wi-Fi business and BLE notification sessions plus video tasks. It is not SDK implementation source.
-- `examples/managed-terminal/` is the ABI 8 managed primary-session entry, with SDK-owned tasks/events and a replaceable BSP. Use it when its exposed ports cover the product. Current APP BLE notifications, proximity and basemaps use the root Core architecture. Managed mirror/audio can be configured before start with `moto_terminal_set_mirror` / `moto_terminal_set_audio`, requiring `config.network`, real video/audio ports and authorization; this template leaves them disabled. Both complete projects must not own the same primary connection. See the [migration guide](https://oou.net/en/docs/versions-and-migration) for driver reuse and switching steps.
+- `examples/managed-terminal/` is the ABI 8 managed primary-session entry, with SDK-owned tasks/events and a replaceable BSP. Use it when its exposed ports cover the product. Current APP BLE notifications, proximity and basemaps use the root Core architecture. Managed mirror/audio can be configured before start with `moto_terminal_set_mirror` / `moto_terminal_set_audio`, requiring `config.network`, real video/audio ports and authorization; this template leaves them disabled. Both complete projects must not own the same primary connection. See [architecture](docs/ARCHITECTURE.md) for entry selection and task ownership.
 - [Feature matrix](docs/FEATURES.en.md) identifies implemented paths, examples, missing hardware and acceptance steps. Advertising, OTA and call examples do not imply the board has a media player, OTA partition layout or HFP hardware.
 
 ```sh
@@ -63,10 +63,10 @@ Application code is MIT; third-party files retain their licenses in [THIRD_PARTY
 
 ## Offline maps
 
-The root project includes RVP1/RVZ1 vector-window reception and route/Wi-Fi position rendering. See [Offline maps](docs/OFFLINE_MAPS.en.md). Use matching revision 27 or newer SDK headers and archives. Move the old vendor/moto-sdk to a local backup before importing an upgrade; do not replace headers alone.
+The root project includes RVP1/RVZ1 vector-window reception and route/Wi-Fi position rendering. See [Offline maps](docs/OFFLINE_MAPS.en.md). Use the SDK package required by this project and import matching headers, archives and metadata together as described above.
 
 The current revision 27 / ABI 8 baseline includes capability negotiation, SDK-managed listeners, connection generations, backpressure and stale-session cleanup, retaining CRC32 and parser optimizations; measure throughput and frame rate on your target board. See [validation](docs/VALIDATION.md).
 
-## Resources, upgrades and service
+## Resources, storage and service
 
-See [resources and porting](https://oou.net/en/docs/resources-and-porting) for reference image/static-memory values, runtime measurement and BSP work. Upgrade matching headers/archives using [versions and migration](https://oou.net/en/docs/versions-and-migration). The core example stores a 67-byte `license_auth` record, distinct from the managed 72-byte format; see [persistence](https://oou.net/en/docs/persistence) for partition/power-loss requirements. Administrator issuance and replacement/reset procedures are in [operations and delivery](https://oou.net/en/operations).
+See [resources and porting](https://oou.net/en/docs/resources-and-porting) for reference image/static-memory values, runtime measurement and BSP work. The core example stores a 67-byte `license_auth` record, distinct from the managed 72-byte format; see [persistence](https://oou.net/en/docs/persistence) for partition/power-loss requirements. Administrator issuance and replacement/reset procedures are in [operations and delivery](https://oou.net/en/operations).

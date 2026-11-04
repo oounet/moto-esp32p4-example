@@ -40,7 +40,7 @@ idf.py -DMOTO_LICENSE_TRUST_HEADER=/absolute/path/to/moto-license-trust.h build
 ## 再按功能学习与移植
 
 - `main/`：完整板端应用，使用 SDK **公开的底层 C API**，包含 Wi-Fi 主业务、独立 BLE 通知及视频任务。此处不是 SDK 内部源码。
-- `examples/managed-terminal/`：单主业务的 FreeRTOS ABI 8 托管入口，SDK 管理任务和事件；适合所需功能已由该入口开放的新 BSP。当前 App 的独立 BLE 通知、感应解锁和底图使用根工程 Core 结构。Managed 可在 start 前通过 `moto_terminal_set_mirror` / `moto_terminal_set_audio` 配置镜像和音频，需要 `config.network`、真实视频/音频端口及授权；本模板默认不启用。两个完整工程不同时拥有同一主连接；已有驱动的复用步骤见 [迁移指南](https://oou.net/zh/docs/versions-and-migration)。
+- `examples/managed-terminal/`：单主业务的 FreeRTOS ABI 8 托管入口，SDK 管理任务和事件；适合所需功能已由该入口开放的新 BSP。当前 App 的独立 BLE 通知、感应解锁和底图使用根工程 Core 结构。Managed 可在 start 前通过 `moto_terminal_set_mirror` / `moto_terminal_set_audio` 配置镜像和音频，需要 `config.network`、真实视频/音频端口及授权；本模板默认不启用。两个完整工程不同时拥有同一主连接；入口选择与任务分工见[架构](docs/ARCHITECTURE.md)。
 - `docs/FEATURES.md`：逐项列出代码入口、运行状态、需要客户实现的部分和验证方法。广告、OTA、通话示例不代表本开发板已具备对应播放器、启动分区或 HFP 硬件。
 
 ```sh
@@ -63,10 +63,10 @@ python3 tools/audit_public.py
 
 ## 离线地图
 
-根工程包含RVP1/RVZ1 矢量窗口接收、路线底图及 Wi-Fi 位置显示，见[离线地图接入](docs/OFFLINE_MAPS.md)。需 revision 27 或更新的匹配 SDK，旧包的结构与符号不兼容。升级时将原 vendor/moto-sdk 移到本地备份目录后重新导入；不要只替换头文件。
+根工程包含RVP1/RVZ1 矢量窗口接收、路线底图及 Wi-Fi 位置显示，见[离线地图接入](docs/OFFLINE_MAPS.md)。使用本工程要求的匹配 SDK 包，按前面的导入步骤成套安装头文件、静态库与元数据。
 
 当前验证基线为 revision 27 / ABI 8，网络监听、连接代次、背压和失效清理由 SDK 统一管理；同时保留已有 CRC32 与消息解析优化。实际吞吐和帧率仍需在目标板测量，见 [验证记录](docs/VALIDATION.md)。
 
-## 资源、升级与售后
+## 资源、存储与售后
 
-参考镜像和静态内存、运行期测量及自有 BSP 移植见 [资源与平台移植](https://oou.net/zh/docs/resources-and-porting)。ABI 升级按 [版本与迁移](https://oou.net/zh/docs/versions-and-migration) 成套替换头库。核心示例的 `license_auth` 记录为 67 字节，不是托管入口的 72 字节格式；分区与掉电要求见 [持久化](https://oou.net/zh/docs/persistence)。管理员批量授权与换板清绑见 [管理与交付](https://oou.net/zh/operations)。
+参考镜像和静态内存、运行期测量及自有 BSP 移植见 [资源与平台移植](https://oou.net/zh/docs/resources-and-porting)。核心示例的 `license_auth` 记录为 67 字节，不是托管入口的 72 字节格式；分区与掉电要求见 [持久化](https://oou.net/zh/docs/persistence)。管理员批量授权与换板清绑见 [管理与交付](https://oou.net/zh/operations)。

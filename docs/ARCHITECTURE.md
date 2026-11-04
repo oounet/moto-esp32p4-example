@@ -14,9 +14,9 @@ The full application serializes public core/TLS APIs on the NimBLE host. UI and 
 
 The separate managed example owns one primary session through the ABI 8 facade. Use it for new BSPs needing its exposed primary-session features. Current APP notifications, proximity and basemaps require Core integration. Managed mirror/audio can be configured before start using `set_mirror` / `set_audio`; mirror requires `config.network` and real video capability, and audio requires a real sink. Do not start a second complete managed terminal inside the full board firmware. Compiled snippets illustrate API contracts; they do not establish additional transports.
 
-`moto_terminal_post` 可在托管所有者任务上调用当前实例已配置的 Core 功能，但不提供新增实例或共享 owner 的完整接线。两种入口共用 Core；当前 Managed 只管理自己的主实例，多 Core 实例由应用按 Core/`moto_network` 契约统一编排，不提供 Managed 主实例与外部 Core 实例直接组合的接入方案。复用与切换步骤见 [迁移指南](https://oou.net/zh/docs/versions-and-migration)。
+`moto_terminal_post` 可在托管所有者任务上调用当前实例已配置的 Core 功能，但不提供新增实例或共享 owner 的完整接线。两种入口共用 Core；当前 Managed 只管理自己的主实例，多 Core 实例由应用按 Core/`moto_network` 契约统一编排，不提供 Managed 主实例与外部 Core 实例直接组合的接入方案。
 
-`moto_terminal_post` runs configured Core operations on the managed owner task; it is not a complete extra-instance or shared-owner integration. Both paths share Core. Managed currently owns its primary instance; applications coordinate multiple Core instances under the Core/`moto_network` contracts. There is no supported recipe for directly combining a managed primary with external Core instances. See the [migration guide](https://oou.net/en/docs/versions-and-migration).
+`moto_terminal_post` runs configured Core operations on the managed owner task; it is not a complete extra-instance or shared-owner integration. Both paths share Core. Managed currently owns its primary instance; applications coordinate multiple Core instances under the Core/`moto_network` contracts. There is no supported recipe for directly combining a managed primary with external Core instances.
 
 ## 生命周期 / Lifetime
 
@@ -52,9 +52,9 @@ TLS 动态缓冲使用 PSRAM（`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`），为 SD
 
 TLS dynamic buffers use PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`) to leave internal DMA memory for SDIO/JPEG. Connection/authentication diagnostics do not record credentials.
 
-主 TCP 意外丢失时，只有已委派的镜像可调用 `moto_detach_mirror` 保留；无主 socket 时仍在 owner 线程 poll 主实例。新主连接按 PROFILE39 使用全新 TLS、当前 owner 与本流授权恢复原 session，不重放控车；r27 拒绝旧 connectionId 复用。辅助停止、20秒无续期或撤权后释放。显式用户断开仍使用 `moto_disconnect`。
+主 TCP 意外丢失时，只有已委派的镜像可调用 `moto_detach_mirror` 保留；无主 socket 时仍在 owner 线程 poll 主实例。新主连接按 PROFILE39 使用全新 TLS、当前 owner 与本流授权恢复原 session，不重放控车；不能复用旧 connectionId。辅助停止、20秒无续期或撤权后释放。显式用户断开仍使用 `moto_disconnect`。
 
-On unexpected primary TCP loss, only an already delegated mirror can use `moto_detach_mirror`. Continue polling the primary on its owner thread without a socket. A replacement primary uses PROFILE39, fresh TLS, the current owner and stream grant to recover the original session without replaying controls; r27 rejects reuse of the old connection ID. Extension stop, twenty seconds without renewal, or revocation releases the session. Explicit user disconnection still uses `moto_disconnect`.
+On unexpected primary TCP loss, only an already delegated mirror can use `moto_detach_mirror`. Continue polling the primary on its owner thread without a socket. A replacement primary uses PROFILE39, fresh TLS, the current owner and stream grant to recover the original session without replaying controls; the old connection ID cannot be reused. Extension stop, twenty seconds without renewal, or revocation releases the session. Explicit user disconnection still uses `moto_disconnect`.
 
 单客户端 AP 收到手机离线或热点停止事件时，网络任务只递增原子代次，SDK 所有者队列在接受新连接前关闭旧业务/镜像 socket 并清除认证。即使快速重连复用同一 DHCP 地址也不能保留旧会话。无线链路实际断开时撤销镜像租期；仅主 TCP 意外重置而无线仍可用时保留上述扩展续期。通过平台网络状态、App 的 TCP ready、`TLS_READY` 和 `OWNER_AUTHENTICATED` 分别测量各阶段。
 
