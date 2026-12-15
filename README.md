@@ -4,7 +4,9 @@
 
 面向 JC1060P470C_I_W_Y / JD9165 1024×600 屏、ESP32-P4 + ESP32-C6 的完整应用参考。Wi-Fi 配对、导航/镜像接收、HUD、通知和仪表切换使用实际板级驱动；车辆数据始终标记 DEMO。
 
-**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r27 / ABI 8 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
+**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r28 / ABI 8 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
+
+仅接入蓝牙添加、Wi-Fi 认证和主题时，可从硬件 SDK 包内 `examples/dual` 开始。此仓库根工程保留地图、镜像与候选连接所需的多实例 Core。r28 之前的包缺少新接口。升级时保留原 NVS，导入到新目录再同时切换头文件与库。
 
 ## 首次接入准备
 
@@ -19,7 +21,7 @@
 ```sh
 git clone https://github.com/oounet/moto-esp32p4-example.git
 cd moto-esp32p4-example
-python3 tools/import_sdk.py /path/to/moto-sdk-1.0.0-freertos-esp32p4-binary-20261016-abi8-r27.zip
+python3 tools/import_sdk.py /path/to/moto-sdk-1.0.0-freertos-esp32p4-binary-20261216-abi8-r28.zip
 python3 tools/fetch_lvgl.py
 . /path/to/esp-idf-v5.5.4/export.sh
 idf.py build
@@ -65,7 +67,7 @@ python3 tools/audit_public.py
 
 根工程包含RVP1/RVZ1 矢量窗口接收、路线底图及 Wi-Fi 位置显示，见[离线地图接入](docs/OFFLINE_MAPS.md)。使用本工程要求的匹配 SDK 包，按前面的导入步骤成套安装头文件、静态库与元数据。
 
-当前验证基线为 revision 27 / ABI 8，网络监听、连接代次、背压和失效清理由 SDK 统一管理；同时保留已有 CRC32 与消息解析优化。实际吞吐和帧率仍需在目标板测量，见 [验证记录](docs/VALIDATION.md)。
+当前验证基线为 revision 28 / ABI 8，网络监听、连接代次、背压和失效清理由 SDK 统一管理；同时保留已有 CRC32 与消息解析优化。实际吞吐和帧率仍需在目标板测量，见 [验证记录](docs/VALIDATION.md)。
 
 ## 资源、存储与售后
 

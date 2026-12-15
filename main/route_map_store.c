@@ -28,10 +28,6 @@ static int write_map(void *u,uint32_t offset,moto_slice bytes){
     (void)u;if(!staging||offset>staging_size||bytes.size>staging_size-offset)return MOTO_INVALID;
     memcpy(staging+offset,bytes.data,bytes.size);return MOTO_OK;
 }
-/* The SDK's required generic callback remains present; raster payloads are not supported. */
-static int reject_raster(void *u,uint64_t navigation,uint64_t revision,uint32_t size){
-    (void)u;(void)navigation;(void)revision;(void)size;return MOTO_INVALID;
-}
 static void reset(void *u,bool all){
     (void)u;route_vector_store_reset(all);free(staging);staging=NULL;staging_size=0;
 }
@@ -46,7 +42,7 @@ static int commit_vector(void *u,const moto_map_vector_identity *identity,uint32
 moto_map_port terminal_map_port(void){
     if(!mutex)mutex=xSemaphoreCreateMutex();
     if(!mutex||!route_vector_store_init())return (moto_map_port){0};
-    return (moto_map_port){NULL,MOTO_VECTOR_MAX_BYTES,begin,write_map,reject_raster,reset,true,commit_vector};
+    return (moto_map_port){NULL,MOTO_VECTOR_MAX_BYTES,begin,write_map,NULL,reset,true,commit_vector};
 }
 void terminal_map_event(const moto_event *e){
     if(!mutex)return;

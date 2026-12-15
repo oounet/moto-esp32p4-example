@@ -14,13 +14,17 @@ void board_clear_pin(void);
 void board_theme(enum moto_theme);
 /* Complete only when AP/IP are usable. 0 success, nonzero actual failure. */
 int board_start_hotspot(moto_terminal_hotspot *actual);
-void board_stop_hotspot(void);
+/* Stop only bulk listeners/workers; keep primary AP, discovery and business alive.
+ * Idempotent; return after producers can no longer use the terminal. */
+void board_stop_bulk(void);
 /* Optional factories: implement BSP callbacks and limits before enabling. */
 moto_ad_port board_advertising_port(void);
 moto_terminal_bulk_port board_bulk_port(void);
 /* Save a COPY of e with this listener; bind real AP/IP and TCP port before success. */
 int board_start_bulk_hotspot(const moto_terminal_event *e, moto_terminal_hotspot *actual);
 moto_result board_on_tcp_connected(const moto_terminal_event *saved, uint64_t *connection);
+/* Feed exactly one chunk of 1..MOTO_TERMINAL_RX_MAX bytes. FULL consumes none;
+ * the socket reader retains/retries the same chunk before reading more. */
 moto_result board_on_tcp_rx(uint64_t connection, const uint8_t *, size_t);
 void board_on_tcp_disconnected(uint64_t connection);
 /* Driver prepares decoder/UDP/display resources for these exact parameters.

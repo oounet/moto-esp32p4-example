@@ -10,9 +10,9 @@ Confirm the product scope first: this project wraps one primary session. Indepen
 
 [逐项功能与文件](../../docs/FEATURES.md) · [Feature map](../../docs/FEATURES.en.md) · [官网 API / API guide](https://oou.net/en/docs/api-reference)
 
-`main.c` 展示事件循环、业务分流和完成回执。`snippets/*.c` 都参与编译，按需调用，不会自行启用硬件功能。主连接由 `config.network` 托管；`bluetooth.c` 仅展示高级外部传输模式，两种模式互斥。视频事件的 session 和 peer token 不可混用。
+`main/main.c` 负责启动、循环和清理。`main/terminal_events.c` 处理业务事件，队列满时只重试完成回执，不重复执行硬件动作。`snippets/*.c` 都参与编译，按需调用，不会自行启用硬件功能。主连接由 `config.network` 托管。`bluetooth.c` 展示互斥的外部传输模式，遇到 FULL 要保留原数据。视频事件的 session 和 peer token 不可混用。
 
-`main.c` shows event dispatch and completion receipts. All snippets compile but need explicit wiring. Managed primary I/O uses config.network; bluetooth.c is an alternative external-transport example. Preserve original data on FULL in that mode; video session and peer token are distinct.
+`main/main.c` owns startup, the event loop and cleanup. `main/terminal_events.c` dispatches events and retries only the completion receipt on a full queue, without repeating the hardware action. All snippets compile but need explicit wiring. Managed primary I/O uses `config.network`. The alternative external transport in `bluetooth.c` must retain the original data on FULL. Keep the video session and peer token distinct.
 
 广告先用 Wi-Fi 主通道小 PNG：`advertising.h` 提供哈希与播放接口，`ad_receipts.h` 提供真实 NVS 去重。单一 SDK 任务调用；存储上下文活到终端销毁后。再接 `bulk.c` 启用独立 bulk 传输。OTA 的 `ota.h` 是显式模拟传输，不安装固件。HFP、PNG 显示、TCP、解码器等接口仍需实际驱动。
 

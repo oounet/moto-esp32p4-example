@@ -66,9 +66,9 @@ Each TCP listener allows four pending handshakes so an incomplete SYN from an at
 
 ## SDK 网络所有权 / SDK network ownership
 
-1.0.0 / revision 27 / ABI 8：根工程用 `moto_network` 的核心绑定管理主业务、独立镜像和 UDP 发现；managed 工程用 `config.network` 管理主业务。板端只提供网络就绪/代次快照与接口地址，BSD/lwIP 原语来自闭源 SDK 包，不复制其实现。其他芯片/网络栈实现同一公开原语，静态库仍需匹配目标 ABI。地图和 bulk 仍是独立任务通道。
+1.0.0 / revision 28 / ABI 8：根工程用 `moto_network` 的核心绑定管理主业务、独立镜像和 UDP 发现；managed 工程用 `config.network` 管理主业务。板端只提供网络就绪/代次快照与接口地址，BSD/lwIP 原语来自闭源 SDK 包，不复制其实现。其他芯片/网络栈实现同一公开原语，静态库仍需匹配目标 ABI。地图和 bulk 仍是独立任务通道。
 
-1.0.0 / revision 27 / ABI 8 uses SDK-owned networking in both examples: core primary/mirror binding in the full app and config.network in the managed app. The BSP supplies readiness/generation and interface address; the binary SDK supplies optional BSD/lwIP primitives. Other chips/stacks implement the same public port with matching target binaries. Maps and bulk retain separate task channels.
+1.0.0 / revision 28 / ABI 8 uses SDK-owned networking in both examples: core primary/mirror binding in the full app and config.network in the managed app. The BSP supplies readiness/generation and interface address; the binary SDK supplies optional BSD/lwIP primitives. Other chips/stacks implement the same public port with matching target binaries. Maps and bulk retain separate task channels.
 
 ## 感应解锁 / Proximity unlock
 
@@ -87,3 +87,9 @@ Primary Wi-Fi command 55 explicitly maps to the power actuator. DEMO power chang
 Android 通知在回调中用 `moto_event_get_notification` 复制成 `moto_notification`，UI 不再自行解析 CBOR；显示上限为 4 秒，断连/撤回仍清理。ANCS 使用独立解析器。代码入口见 [功能索引](FEATURES.md)。
 
 Android callbacks copy `moto_notification` through `moto_event_get_notification` before borrowed data expires. The UI no longer parses CBOR; the four-second display limit and disconnect/removal cleanup remain. ANCS uses its own parser. See [feature entry points](FEATURES.en.md).
+
+### r28 任务与存储 / Task and storage
+
+每个 BLE 槽有 8 KiB 发送环。两条 Wi-Fi 连接直接使用网络端口，不分配 BLE 环。首次启动读一次 NVS 中的 35 或 67 字节记录，提交成功后更新共享快照。连接代次变化、会话关闭或截止时间已到时，丢弃旧回执。队列满时保留原结果，下一轮仅重试提交。矢量板使用 `commit_vector`，保留通道版本 25 和矢量能力 38。
+
+Each BLE slot has an 8 KiB TX ring. The two Wi-Fi channels write directly to the network port. Boot reads the 35- or 67-byte record once. Only a committed write updates the shared snapshot. Discard receipts on generation change, closure or expiry. Retry only the saved result on backpressure. Vector-only maps use `commit_vector` with transport key 25 and vector capabilities at 38.

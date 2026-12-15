@@ -8,6 +8,15 @@ typedef struct {
     uint32_t message, value, epoch, source;
     bool success;
 } control_effect;
+/* Never resubmit the hardware action. Only FULL/AGAIN retain this result. */
+static inline moto_result terminal_control_complete(moto_sdk *peer, uint64_t generation,
+                                                    uint64_t now, const control_effect *effect) {
+    if (!peer || effect->generation != generation || effect->session != moto_session_id(peer) ||
+        !moto_authenticated(peer)) return MOTO_STATE;
+    if (now >= effect->deadline_ms) return MOTO_EXPIRED;
+    return moto_complete_command(peer, effect->session, effect->request,
+        effect->success ? MOTO_SUCCEEDED : MOTO_FAILED, effect->success ? 0 : (uint32_t)-MOTO_IO);
+}
 static inline const char *terminal_control_name(uint32_t message) {
     switch (message) {
     case MOTO_LOCK_SET: return "Lock";

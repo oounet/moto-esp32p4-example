@@ -55,19 +55,20 @@ static nvs_handle_t storage;
 static char identity[65], device_id[65], model_code[65], discovery_id[17];
 static uint8_t key[32], ble_mac[6], cloud_proof_key[32];
 static bool cloud_configured;
-static bool commissioned;
 typedef struct {
     moto_sdk *sdk;
     moto_tls *tls;
     uint16_t conn;
     bool wifi;
     uint64_t wifi_request;
-    uint64_t generation, connected_at, close_at, session_started, rssi_at;
+    uint64_t generation, connected_at, close_at, rssi_at;
     bool subscribed, disconnect_requested, candidate;
-    uint8_t tx_ring[8192];
+    uint8_t *tx_ring;
     size_t tx_head, tx_count;
 } ble_peer;
-static ble_peer peers[2];
+enum { BLE_TX_SIZE = 8192 };
+static uint8_t ble_tx[2][BLE_TX_SIZE];
+static ble_peer peers[2] = {{.tx_ring=ble_tx[0]}, {.tx_ring=ble_tx[1]}};
 static ble_peer *active; /* BLE notification/bootstrap owner only. */
 static ble_peer business, mirror;
 static moto_network *network;
@@ -94,39 +95,35 @@ static int send_cipher(void *user, const uint8_t *bytes, size_t size) {
         return moto_network_send(network,moto_network_connection(network,channel),bytes,size);
     }
     if (peer->conn == BLE_HS_CONN_HANDLE_NONE) return -1;
-    if (size > sizeof peer->tx_ring - peer->tx_count) size = sizeof peer->tx_ring - peer->tx_count;
+    if (size > BLE_TX_SIZE - peer->tx_count) size = BLE_TX_SIZE - peer->tx_count;
     for (size_t i = 0; i < size; ++i)
-        peer->tx_ring[(peer->tx_head + peer->tx_count + i) % sizeof peer->tx_ring] = bytes[i];
+        peer->tx_ring[(peer->tx_head + peer->tx_count + i) % BLE_TX_SIZE] = bytes[i];
     peer->tx_count += size;
     return (int)size;
-}
-static int persist_pairing(void *user, bool paired) {
-    (void)user;
-    esp_err_t err = paired ? ESP_OK : factory_license_clear_owner();
-    if (err == ESP_OK) commissioned = paired;
-    return err == ESP_OK ? 0 : -1;
 }
 /* Vehicle controls are DEMO state only; LVGL confirms the visible demo action. */
 static moto_vehicle_state simulated_state;
 static uint64_t state_revision, next_sample, fault_event_id, next_fault;
-static control_effect rejected_commands[16];
-static unsigned rejected_count;
+/* At most 16 Core requests on the primary and one local trigger per BLE peer. */
+static control_effect pending_results[18];
+static unsigned pending_count;
 static void submit_control(ble_peer *peer, const moto_event *event) {
-    moto_slice field; uint64_t expiry = 0;
-    if (moto_cbor_find(event->body, 2, &field)) moto_cbor_get_uint(field, &expiry);
+    uint64_t deadline;
+    if (moto_command_deadline(peer->sdk, event, &deadline) != MOTO_OK) return;
     control_effect effect = {.session=event->session_id, .request=event->request_id,
-        .message=event->message, .value=event->value, .deadline_ms=peer->session_started+expiry,
+        .message=event->message, .value=event->value, .deadline_ms=deadline,
         .generation=peer->generation, .source=peer==&business ? 0 : peer==&peers[0] ? 1 : 2};
-    if (!control_effects_submit(effect) && rejected_count < 16)
-        rejected_commands[rejected_count++] = effect;
+    if (!control_effects_submit(effect)) {
+        if (pending_count < sizeof pending_results / sizeof pending_results[0])
+            pending_results[pending_count++] = effect;
+        else ESP_LOGE(TAG, "DEMO result slots exhausted");
+    }
 }
-static void complete_effect(const control_effect *effect) {
-    if (effect->source > 2) return;
+static bool complete_effect(const control_effect *effect) {
+    if (effect->source > 2) return true;
     ble_peer *peer = effect->source == 0 ? &business : &peers[effect->source-1];
-    if (!peer->sdk || effect->generation != peer->generation ||
-        effect->session != moto_session_id(peer->sdk) || !moto_authenticated(peer->sdk)) return;
-    moto_result result = moto_complete_command(peer->sdk, effect->session, effect->request,
-        effect->success ? MOTO_SUCCEEDED : MOTO_FAILED, effect->success ? 0 : (uint32_t)-MOTO_IO);
+    moto_result result = terminal_control_complete(peer->sdk, peer->generation, clock_ms(NULL), effect);
+    if (result == MOTO_FULL || result == MOTO_AGAIN) return false;
     if (result == MOTO_OK && effect->success) {
         terminal_control_apply(&simulated_state, effect);
         if (effect->message == MOTO_POWER_SET) terminal_display_set_power(effect->value != 0);
@@ -136,13 +133,17 @@ static void complete_effect(const control_effect *effect) {
     }
     ESP_LOGI(TAG, "DEMO_CONTROL_RESULT source=%" PRIu32 " type=%" PRIu32 " value=%" PRIu32 " success=%d result=%d",
              effect->source, effect->message, effect->value, effect->success, result);
+    return true;
 }
 static void simulate_vehicle(void) {
     uint64_t now = clock_ms(NULL);
-    for (unsigned i=0; i<rejected_count; ++i) complete_effect(&rejected_commands[i]);
-    rejected_count=0;
+    unsigned keep = 0;
+    for (unsigned i=0; i<pending_count; ++i)
+        if (!complete_effect(&pending_results[i])) pending_results[keep++] = pending_results[i];
+    pending_count = keep;
     control_effect effect;
-    while(control_effects_result(&effect)) complete_effect(&effect);
+    while (pending_count < sizeof pending_results / sizeof pending_results[0] && control_effects_result(&effect))
+        if (!complete_effect(&effect)) pending_results[pending_count++] = effect;
     if (now >= next_sample) {
         next_sample = now + 5000;
         /* One pure EV fixture for the instrument and authenticated App reports. */
@@ -167,9 +168,8 @@ static void simulate_vehicle(void) {
 }
 static int persist_auth(void *user, const moto_pairing_auth *auth) {
     (void)user;
-    uint8_t record[67] = {2, auth->has_owner ? 1 : 0, auth->failed_attempts};
-    memcpy(record + 3, auth->owner_token, 32);
-    memcpy(record + 35, auth->released_challenge, 32);
+    uint8_t record[67]; /* v2: retain rollback compatibility with deployed firmware. */
+    if (moto_pairing_encode(auth, record, sizeof record) != MOTO_OK) return -1;
     esp_err_t result = nvs_set_blob(storage, "license_auth", record, sizeof record);
     if (result == ESP_OK) result = nvs_commit(storage);
     memset(record, 0, sizeof record);
@@ -179,12 +179,11 @@ static int persist_auth(void *user, const moto_pairing_auth *auth) {
 static bool load_auth(moto_pairing_auth *auth) {
     uint8_t record[67] = {0}; size_t size = sizeof record;
     esp_err_t result = nvs_get_blob(storage, "license_auth", record, &size);
-    if (result == ESP_ERR_NVS_NOT_FOUND) { memset(auth, 0, sizeof *auth); return true; }
-    if (result != ESP_OK || ((size != 35 || record[0] != 1) && (size != 67 || record[0] != 2)) || record[1] > 1 || record[2] > 5) return false;
-    memset(auth, 0, sizeof *auth);
-    if (size == 67) memcpy(auth->released_challenge, record + 35, 32);
-    auth->has_owner = record[1]; auth->failed_attempts = record[2];
-    memcpy(auth->owner_token, record + 3, 32); memset(record, 0, sizeof record); return true;
+    if (result == ESP_ERR_NVS_NOT_FOUND) size = 0;
+    bool ok = (result == ESP_ERR_NVS_NOT_FOUND || result == ESP_OK) &&
+              moto_pairing_decode(record, size, auth) == MOTO_OK;
+    memset(record, 0, sizeof record);
+    return ok;
 }
 static int read_auth(void *user, moto_pairing_auth *auth) { (void)user; *auth = shared_auth; return 0; }
 static int cloud_hmac(void *user, const uint8_t *data, size_t size, uint8_t out[32]) {
@@ -229,7 +228,7 @@ static void on_event(void *user, const moto_event *event) {
             moto_network_close(network,moto_network_connection(network,channel),150);
         }
     }
-    if (event->kind == MOTO_EVENT_READY) peer->session_started = clock_ms(NULL);
+    if (event->kind == MOTO_EVENT_CLOSED || event->kind == MOTO_EVENT_WIFI_STOP) peer->wifi_request = 0;
     if (peer==&mirror) return;
     if (event->kind == MOTO_EVENT_CLOSED) control_effects_cancel(peer==&business ? 0 : peer==&peers[0] ? 1 : 2);
     if (!peer->wifi) {
@@ -340,13 +339,13 @@ static void flush_cipher(ble_peer *peer) {
         if (size > peer->tx_count) size = peer->tx_count;
         if (size > 244) size = 244;
         uint8_t bytes[244];
-        for (size_t i = 0; i < size; ++i) bytes[i] = peer->tx_ring[(peer->tx_head + i) % sizeof peer->tx_ring];
+        for (size_t i = 0; i < size; ++i) bytes[i] = peer->tx_ring[(peer->tx_head + i) % BLE_TX_SIZE];
         struct os_mbuf *buffer = ble_hs_mbuf_from_flat(bytes, size);
         if (!buffer) return;
         int result = ble_gatts_notify_custom(peer->conn, tx_handle, buffer);
         if (result == BLE_HS_ENOMEM || result == BLE_HS_EBUSY || result == BLE_HS_EAGAIN) return;
         if (result) { peer->disconnect_requested = true; return; }
-        peer->tx_head = (peer->tx_head + size) % sizeof peer->tx_ring; peer->tx_count -= size;
+        peer->tx_head = (peer->tx_head + size) % BLE_TX_SIZE; peer->tx_count -= size;
     }
 }
 static void on_tick(struct ble_npl_event *event) {
@@ -362,8 +361,9 @@ static void on_tick(struct ble_npl_event *event) {
             if (peer->wifi_request) {
                 char ssid[33], password[33];
                 if (terminal_video_wifi_credentials(ssid, password)) {
-                    moto_wifi_complete(peer->sdk, moto_session_id(peer->sdk), peer->wifi_request, ssid, password, "192.168.4.1", 5001);
-                    memset(password, 0, sizeof password); peer->wifi_request = 0;
+                    moto_result rc = moto_wifi_complete(peer->sdk, moto_session_id(peer->sdk), peer->wifi_request, ssid, password, "192.168.4.1", 5001);
+                    memset(password, 0, sizeof password);
+                    if (rc != MOTO_FULL && rc != MOTO_AGAIN) peer->wifi_request = 0;
                 }
             }
             flush_cipher(peer);
@@ -417,7 +417,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
         if (peer == active) terminal_ancs_disconnect();
         moto_disconnect(peer->sdk, peer->generation);
         peer->conn = BLE_HS_CONN_HANDLE_NONE; peer->subscribed = false; peer->disconnect_requested = false;
-        peer->tx_head = peer->tx_count = 0; memset(peer->tx_ring, 0, sizeof peer->tx_ring);
+        peer->tx_head = peer->tx_count = 0; memset(peer->tx_ring, 0, BLE_TX_SIZE);
         if (peer != active) { moto_destroy(peer->sdk); moto_tls_destroy(peer->tls); peer->sdk = NULL; peer->tls = NULL; }
         ESP_LOGI(TAG, "BLE_DISCONNECTED reason=%d", event->disconnect.reason);
         advertise(); break;
@@ -457,9 +457,8 @@ static void advertise(void) {
     if (discoverable) {
         /* 28 bytes: SDK service data plus an opaque 64-bit public discovery reference.
            No permanent identity or secret is included. Fits legacy scan response. */
-        uint8_t response[28]={27,0x21};
-        memcpy(response+2, service_uuid.value,16); response[18]=1; response[19]=1;
-        for(unsigned i=0;i<8;i++){unsigned byte=0;sscanf(discovery_id+i*2,"%2x",&byte);response[20+i]=(uint8_t)byte;}
+        uint8_t response[28];
+        if (moto_discovery_packet(discovery_id, MOTO_SCAN_RESPONSE, response, sizeof response) != MOTO_OK) return;
         rc=ble_gap_adv_rsp_set_data(response,sizeof response);
     } else {
         struct ble_hs_adv_fields response = {0};
@@ -503,7 +502,7 @@ static bool load_credentials(void) {
     snprintf(model_code,sizeof model_code,"%s",license.model);
     snprintf(discovery_id,sizeof discovery_id,"%s",license.discovery_id);
     memcpy(key,license.psk,32);memcpy(cloud_proof_key,license.proof_key,32);
-    cloud_configured=true;commissioned=false;
+    cloud_configured=true;
     moto_license_clear(&license);return true;
 }
 static bool create_peer(ble_peer *peer) {
@@ -519,8 +518,10 @@ static bool create_peer(ble_peer *peer) {
     cfg.mirror_auxiliary = peer==&mirror;
     cfg.mirror_control = peer==&business;
     cfg.read_pairing_auth = read_auth;
-    if (!load_auth(&cfg.pairing_auth)) { moto_tls_destroy(peer->tls); peer->tls = NULL; return false; }
-    peer->sdk = moto_create(&cfg);
+    cfg.pairing_auth = shared_auth;
+    const char *detail = NULL;
+    peer->sdk = moto_create_checked(&cfg, false, &detail);
+    if (!peer->sdk && detail) ESP_LOGE(TAG, "Core configuration: %s", detail);
     if (!peer->sdk) { moto_tls_destroy(peer->tls); peer->tls = NULL; return false; }
     return true;
 }
@@ -546,7 +547,7 @@ static void start_ble_host(void) {
     assert(ble_svc_gap_device_name_set("MotoP4-SDK") == 0);
     ble_npl_callout_init(&timer, nimble_port_get_dflt_eventq(), on_tick, NULL);
     ble_npl_callout_reset(&timer, ble_npl_time_ms_to_ticks32(20));
-    ESP_LOGI(TAG, "BOOT SDK 0.1 P4 BLE/Wi-Fi/video adapter; free_heap=%u", (unsigned)esp_get_free_heap_size());
+    ESP_LOGI(TAG, "BOOT SDK " MOTO_VERSION " P4 BLE/Wi-Fi/video adapter; free_heap=%u", (unsigned)esp_get_free_heap_size());
     nimble_port_freertos_init(host_task);
 }
 void p4_terminal_start(void) {
@@ -584,8 +585,8 @@ void p4_terminal_start(void) {
     }
     hud_display_set_provisioning(false);
     moto_config cfg = {0};
-    cfg.now_ms = clock_ms; cfg.random = random_bytes; cfg.event = on_event; cfg.persist_pairing = persist_pairing;
-    cfg.device_id = device_id; cfg.commissioned = commissioned;
+    cfg.now_ms = clock_ms; cfg.random = random_bytes; cfg.event = on_event;
+    cfg.device_id = device_id;
     cfg.cloud_hmac = cloud_configured ? cloud_hmac : NULL;
     cfg.device_model_code = model_code;
     cfg.hardware_revision = "JC1060-ESP32-P4-C6";
@@ -595,7 +596,10 @@ void p4_terminal_start(void) {
     cfg.route_navigation = cfg.map.max_bytes != 0;
     cfg.instrument = terminal_board_instrument_port();
     cfg.pairing_pin = true; cfg.persist_pairing_auth = persist_auth;
-    assert(load_auth(&cfg.pairing_auth));
+    if (!load_auth(&cfg.pairing_auth)) {
+        ESP_LOGE(TAG, "Owner record unavailable, preserving NVS");
+        return;
+    }
     shared_auth = cfg.pairing_auth;
     /* The backend supplies all model capabilities and operation limits after owner authentication. */
     terminal_configure_board(&cfg, video_ready);

@@ -1,8 +1,14 @@
 # 验证记录 / Validation
 
-当前接入基线为硬件 SDK 1.0.0 / package r27 / FreeRTOS ABI8，配套 App SDK 1.0.0；头库必须来自同一包。实际 GA 状态以接入团队交付记录为准。
+当前接入基线为硬件 SDK 1.0.0 / package r28 / FreeRTOS ABI8，配套 App SDK 1.0.0；头库必须来自同一包。实际 GA 状态以接入团队交付记录为准。
 
-The current integration baseline is hardware SDK 1.0.0 / package r27 / ABI8 with App SDK 1.0.0. Use matching headers and archives. GA status follows the integration team's delivery record.
+The current integration baseline is hardware SDK 1.0.0 / package r28 / ABI8 with App SDK 1.0.0. Use matching headers and archives. GA status follows the integration team's delivery record.
+
+## r28 候选验证 / Candidate checks — 2026-12-16
+
+完整参考工程与 Managed 均使用 r28 候选包在 ESP-IDF 5.5.4 构建。主机检查包含回执背压、过期、旧连接拒绝和导入校验。未在 ESP32-P4 实板验证本轮代码。原有用户保留 `moto_sdk/license_auth` 及 67 字节格式。以下为旧版本历史记录。
+
+The full and Managed applications build with the r28 candidate and ESP-IDF 5.5.4. Host checks cover completion backpressure, expiry, stale sessions and package import. No ESP32-P4 board acceptance for this revision. Preserve the existing `moto_sdk/license_auth` 67-byte record. Older results follow.
 
 ## 1.0.0 交付复核 / Delivery verification — 2026-10-16
 

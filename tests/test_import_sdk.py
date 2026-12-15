@@ -10,15 +10,15 @@ module = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(module)
 class ImportSafety(unittest.TestCase):
     def test_rejects_old_abi_and_imports_matching_package(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for abi, revision, vector, resume in [(7, 27, True, 1), (8, 26, True, 1), (8, 27, False, 1), (8, 27, True, 0), (8, 27, True, 1)]:
+            for abi, revision, vector, resume in [(7, 28, True, 1), (8, 27, True, 1), (8, 28, False, 1), (8, 28, True, 0), (8, 28, True, 1)]:
                 files = {path: b'' for path in [
-                    'include/moto/sdk.h', 'include/moto/proximity.h',
+                    'include/moto/device.h', 'include/moto/sdk.h', 'include/moto/proximity.h',
                     'include/moto/network.h', 'include/moto/network_socket.h',
                     'include/moto_freertos/terminal.h', 'components/moto_prebuilt/CMakeLists.txt',
                     'lib/esp32p4-idf5.5.4/libmoto_sdk.a', 'lib/esp32p4-idf5.5.4/libmoto_freertos.a']}
                 if vector: files['include/moto/vector_map.h'] = b''
                 files['BUILD_INFO.json'] = json.dumps({'distribution': 'binary-only',
-                    'target': 'esp32p4', 'idf_version': '5.5.4', 'freertos_abi': abi, 'package_revision': revision, 'sdk_version': '1.0.0', 'mirror_resume': resume, 'managed_mirror': 1, 'managed_audio': 1, 'seat_control': 1, 'capability_negotiation': 1, 'route_vector_version': 1}).encode()
+                    'target': 'esp32p4', 'idf_version': '5.5.4', 'freertos_abi': abi, 'package_revision': revision, 'sdk_version': '1.0.0', 'first_pair_refresh': 1, 'device_runtime': 1, 'pairing_records': 1, 'mirror_resume': resume, 'managed_mirror': 1, 'managed_audio': 1, 'seat_control': 1, 'capability_negotiation': 1, 'route_vector_version': 1}).encode()
                 sums = ''.join(hashlib.sha256(data).hexdigest() + '  ' + path + '\n'
                                for path, data in files.items())
                 archive = Path(tmp) / f'abi{abi}-revision{revision}.zip'
@@ -30,8 +30,8 @@ class ImportSafety(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'ABI 8'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
-                elif revision < 27 or not resume:
-                    with self.assertRaisesRegex(ValueError, 'revision 27'):
+                elif revision < 28 or not resume:
+                    with self.assertRaisesRegex(ValueError, 'revision 28'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
                 elif not vector:

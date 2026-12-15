@@ -57,8 +57,7 @@ int board_start_hotspot(moto_terminal_hotspot *actual) {
     (void)actual;
     return -1;
 }
-void board_stop_hotspot(
-    void) { /* Apply product policy; do not rotate SSID/password on navigation. */ }
+void board_stop_bulk(void) { /* Join bulk listener/RX workers; retain primary AP/IP. */ }
 int board_prepare_video(moto_terminal *t, const moto_terminal_event *e) {
     (void)t;
     (void)e;
@@ -127,14 +126,15 @@ int board_start_bulk_hotspot(const moto_terminal_event *e, moto_terminal_hotspot
     /* Start WPA2 AP, IP/DHCP and TCP listener. Save e BY VALUE in listener context.
      * On accept call board_on_tcp_connected with that saved event. Only accept
      * bytes after OK; STATE means readiness not processed/stale, close socket.
-     * No PSK or TLS work here: SDK owns both. Stop listeners in board_stop_hotspot. */
+     * No PSK or TLS work here: SDK owns both. Stop listeners in board_stop_bulk. */
     return -1;
 }
 moto_result board_on_tcp_connected(const moto_terminal_event *saved, uint64_t *id) {
     return moto_terminal_bulk_connected(terminal, saved, id);
 }
 moto_result board_on_tcp_rx(uint64_t id, const uint8_t *data, size_t size) {
-    /* Split in order to <=512 bytes. FULL accepts nothing: retain/retry unchanged. */
+    /* The socket reader limits each read to MOTO_TERMINAL_RX_MAX bytes.
+     * FULL accepts nothing: retain/retry this exact chunk before the next read. */
     return moto_terminal_bulk_receive(terminal, id, data, size);
 }
 void board_on_tcp_disconnected(uint64_t id) {

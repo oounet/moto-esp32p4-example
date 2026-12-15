@@ -4,7 +4,9 @@
 
 A board application for JC1060P470C_I_W_Y, JD9165 1024×600, ESP32-P4 + ESP32-C6. Wi-Fi pairing, navigation/mirroring reception, HUD, notifications and instrument switching have board adapters. Vehicle telemetry remains visibly DEMO data.
 
-**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r27 / FreeRTOS ABI 8 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
+**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r28 / FreeRTOS ABI 8 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
+
+For a display with Bluetooth onboarding, Wi-Fi authentication and theme updates, start with `examples/dual` in the hardware SDK. This repository uses multiple Core instances for maps, mirroring and handoff. Existing installations should keep NVS, import r28 into a fresh directory, and switch headers and libraries together.
 
 ## Before first connection
 
@@ -19,7 +21,7 @@ Install ESP-IDF 5.5.4 with its toolchain, Python 3.10+ and Git. Substitute your 
 ```sh
 git clone https://github.com/oounet/moto-esp32p4-example.git
 cd moto-esp32p4-example
-python3 tools/import_sdk.py /path/to/moto-sdk-1.0.0-freertos-esp32p4-binary-20261016-abi8-r27.zip
+python3 tools/import_sdk.py /path/to/moto-sdk-1.0.0-freertos-esp32p4-binary-20261216-abi8-r28.zip
 python3 tools/fetch_lvgl.py
 . /path/to/esp-idf-v5.5.4/export.sh
 idf.py build
@@ -65,7 +67,7 @@ Application code is MIT; third-party files retain their licenses in [THIRD_PARTY
 
 The root project includes RVP1/RVZ1 vector-window reception and route/Wi-Fi position rendering. See [Offline maps](docs/OFFLINE_MAPS.en.md). Use the SDK package required by this project and import matching headers, archives and metadata together as described above.
 
-The current revision 27 / ABI 8 baseline includes capability negotiation, SDK-managed listeners, connection generations, backpressure and stale-session cleanup, retaining CRC32 and parser optimizations; measure throughput and frame rate on your target board. See [validation](docs/VALIDATION.md).
+The current revision 28 / ABI 8 baseline includes capability negotiation, SDK-managed listeners, connection generations, backpressure and stale-session cleanup, retaining CRC32 and parser optimizations; measure throughput and frame rate on your target board. See [validation](docs/VALIDATION.md).
 
 ## Resources, storage and service
 
