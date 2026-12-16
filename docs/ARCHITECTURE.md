@@ -8,21 +8,11 @@
 
 The full application serializes public core/TLS APIs on the NimBLE host. UI and decoder tasks own their resources and receive copied values. The TCP instance owns business traffic; BLE candidates authenticate only for notification companion handoff. Decoder completion is distinct from LCD presentation. Do not call core APIs concurrently or retain callback pointers.
 
-## 简单标准入口 / Managed interface
-
-`examples/managed-terminal` 独立使用 `moto_freertos/terminal.h`，由闭源库管理 SDK 任务、认证、事件复制和 bulk TLS。客户只实现 board_driver 的端口。它用于只需要已开放主业务功能的新板移植。需要当前 App 通知、感应解锁、底图时，应采用 Core 结构；Managed 可在 start 前配置 `set_mirror` / `set_audio`，镜像要求 `config.network` 和真实视频能力，音频要求真实 sink；不在 P4 主工程中再次启动完整 managed 终端。
-
-The separate managed example owns one primary session through the ABI 8 facade. Use it for new BSPs needing its exposed primary-session features. Current APP notifications, proximity and basemaps require Core integration. Managed mirror/audio can be configured before start using `set_mirror` / `set_audio`; mirror requires `config.network` and real video capability, and audio requires a real sink. Do not start a second complete managed terminal inside the full board firmware. Compiled snippets illustrate API contracts; they do not establish additional transports.
-
-`moto_terminal_post` 可在托管所有者任务上调用当前实例已配置的 Core 功能，但不提供新增实例或共享 owner 的完整接线。两种入口共用 Core；当前 Managed 只管理自己的主实例，多 Core 实例由应用按 Core/`moto_network` 契约统一编排，不提供 Managed 主实例与外部 Core 实例直接组合的接入方案。
-
-`moto_terminal_post` runs configured Core operations on the managed owner task; it is not a complete extra-instance or shared-owner integration. Both paths share Core. Managed currently owns its primary instance; applications coordinate multiple Core instances under the Core/`moto_network` contracts. There is no supported recipe for directly combining a managed primary with external Core instances.
-
 ## 生命周期 / Lifetime
 
-端口上下文存活到销毁结束。事件按值复制，保存原 connection/session/request；执行前再核对过期和会话。只重试未被 SDK 接收的提交，不能重复执行车辆操作。退出时先停止输入和调用者，stop 返回 AGAIN 时保留句柄，成功后 destroy。底层 send/close 回调必须能完成 SDK 清理。
+端口上下文保留至销毁完成。回调内复制业务数据和原连接、会话及请求编号。执行前再次检查时效和会话，只重试尚未提交的结果。退出时先停止输入和调用者，再销毁连接资源。
 
-Keep contexts alive through destruction; copy events and preserve original session identifiers. Retry only unaccepted submissions, never repeat physical actions. Quiesce callers before stop/destroy, retaining the instance while stop returns AGAIN.
+Keep port contexts alive through teardown. Copy event data and connection, session and request IDs. Recheck the deadline and session before acting. Retry only pending results. Stop producers before releasing resources.
 
 ## SDK 与发布边界 / Distribution
 
@@ -64,11 +54,11 @@ TCP listener 使用4个待握手位置，避免 lwIP 的单槽 backlog 被手机
 
 Each TCP listener allows four pending handshakes so an incomplete SYN from an attempt cancelled during network setup does not occupy the only backlog slot. Application admission remains limited to one business client and one mirror extension.
 
-## SDK 网络所有权 / SDK network ownership
+## 网络所有权 / Network ownership
 
-1.0.0 / revision 28 / ABI 8：根工程用 `moto_network` 的核心绑定管理主业务、独立镜像和 UDP 发现；managed 工程用 `config.network` 管理主业务。板端只提供网络就绪/代次快照与接口地址，BSD/lwIP 原语来自闭源 SDK 包，不复制其实现。其他芯片/网络栈实现同一公开原语，静态库仍需匹配目标 ABI。地图和 bulk 仍是独立任务通道。
+根工程通过硬件 SDK 的 `moto_network` 管理主会话、镜像和 UDP 发现。驱动提供就绪状态、网络代次和接口地址。地图任务独立调度。在同一端口只保留一个监听者。
 
-1.0.0 / revision 28 / ABI 8 uses SDK-owned networking in both examples: core primary/mirror binding in the full app and config.network in the managed app. The BSP supplies readiness/generation and interface address; the binary SDK supplies optional BSD/lwIP primitives. Other chips/stacks implement the same public port with matching target binaries. Maps and bulk retain separate task channels.
+The application uses `moto_network` for the primary session, mirror and UDP discovery. Drivers supply readiness, generation and interface address. Map transfers run separately. Keep one listener per port.
 
 ## 感应解锁 / Proximity unlock
 
@@ -88,7 +78,7 @@ Android 通知在回调中用 `moto_event_get_notification` 复制成 `moto_noti
 
 Android callbacks copy `moto_notification` through `moto_event_get_notification` before borrowed data expires. The UI no longer parses CBOR; the four-second display limit and disconnect/removal cleanup remain. ANCS uses its own parser. See [feature entry points](FEATURES.en.md).
 
-### r28 任务与存储 / Task and storage
+### 任务与存储 / Task and storage
 
 每个 BLE 槽有 8 KiB 发送环。两条 Wi-Fi 连接直接使用网络端口，不分配 BLE 环。首次启动读一次 NVS 中的 35 或 67 字节记录，提交成功后更新共享快照。连接代次变化、会话关闭或截止时间已到时，丢弃旧回执。队列满时保留原结果，下一轮仅重试提交。矢量板使用 `commit_vector`，保留通道版本 25 和矢量能力 38。
 

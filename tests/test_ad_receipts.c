@@ -1,5 +1,5 @@
 #include "ad_receipts.h"
-#include <moto_freertos/terminal.h>
+#include <moto/sdk.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>

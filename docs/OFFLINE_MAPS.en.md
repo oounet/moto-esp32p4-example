@@ -10,7 +10,7 @@ Connect vehicle Wi-Fi and keep the APP foregrounded until the current device map
 
 ## Board integration
 
-Import matching **SDK 1.0.0 / revision 28 / FreeRTOS ABI 8 or newer** headers, archives and metadata together. Maps are wired into the full P4 root application. Do not concurrently call the managed example's private core instance or start a second terminal to reuse maps.
+Import headers, archive and metadata from the same SDK package. The root application owns map transfers. Run a single listener per port.
 
 | File | Responsibility |
 | --- | --- |

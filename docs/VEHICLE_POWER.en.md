@@ -2,7 +2,7 @@
 
 [中文](VEHICLE_POWER.md)
 
-Model authorization grants `vehicle.power.control` (bit 12) through verified signed configuration. Use matching ABI 8 headers and archives.
+Model authorization grants `vehicle.power.control` (bit 12) through verified signed configuration. Use matching ABI 9 headers and archives.
 
 ## Vehicle power
 
@@ -12,6 +12,6 @@ This reference only demonstrates backlight power. Wi-Fi, BLE, LCD scanout and te
 
 ## Entry points and acceptance
 
-Both the full application and `examples/managed-terminal` support primary power commands. Check the original session, deadline and safety interlocks before execution. Complete on the original instance; retrying result delivery must not repeat physical actions.
+The application supports primary power commands. Check the original session, deadline and safety interlocks before execution. Complete on the original instance; retrying result delivery must not repeat physical actions.
 
 Test actual power-on/off, rejection, timeout, disconnection and the next power-on. Production hardware must retain standby power and communication to receive a power-on command. See [validation](VALIDATION.md) for builds and host checks, and [proximity unlock](PROXIMITY_UNLOCK.en.md) for the separate lock feature.

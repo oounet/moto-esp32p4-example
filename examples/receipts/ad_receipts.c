@@ -1,5 +1,5 @@
 #include "ad_receipts.h"
-#include <moto_freertos/terminal.h>
+#include <moto/sdk.h>
 #include <stdio.h>
 #include <string.h>
 static void key(unsigned i, char out[8]) { snprintf(out, 8, "r%02u", i); }

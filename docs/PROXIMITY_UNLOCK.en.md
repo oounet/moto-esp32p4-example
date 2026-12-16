@@ -2,7 +2,7 @@
 
 [中文](PROXIMITY_UNLOCK.md)
 
-The full application uses ABI 8 core APIs. Model authorization grants `vehicle.proximity.unlock` (bit 11) through verified signed configuration. Local support bits cannot grant cloud permissions.
+The full application uses ABI 9 core APIs. Model authorization grants `vehicle.proximity.unlock` (bit 11) through verified signed configuration. Local support bits cannot grant cloud permissions.
 
 ## Proximity unlock
 
