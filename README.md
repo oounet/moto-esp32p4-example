@@ -4,7 +4,7 @@
 
 面向 JC1060P470C_I_W_Y / JD9165 1024×600 屏、ESP32-P4 + ESP32-C6 的完整应用参考。Wi-Fi 配对、导航/镜像接收、HUD、通知和仪表切换使用实际板级驱动；车辆数据始终标记 DEMO。
 
-**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r29 / ABI 9 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
+**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r36 / ABI 13 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
 
 本仓库是可选的板级参考应用。接入已有固件时，从硬件 SDK 包内的 `examples/device` 和[首次连接](https://oou.net/zh/docs/quick-start)开始。
 
@@ -41,7 +41,7 @@ idf.py -DMOTO_LICENSE_TRUST_HEADER=/absolute/path/to/moto-license-trust.h build
 
 ## 代码导览
 
-`main/` 使用硬件 SDK 的公开会话接口，处理连接接管、镜像、地图和视频。参见[架构](docs/ARCHITECTURE.md)与[功能表](docs/FEATURES.md)。
+`main/` 使用硬件 SDK 的公开会话接口，处理连接接管、镜像和视频。参见[架构](docs/ARCHITECTURE.md)与[功能表](docs/FEATURES.md)。
 
 ## 验证
 
@@ -53,10 +53,6 @@ python3 tools/audit_public.py
 验证记录见 [VALIDATION.md](docs/VALIDATION.md)。本次公开版本的 UI 为原生 LVGL 参考界面，只使用可再分发字体；没有打包原仪表图片及系统字体。P4/C6 无经典蓝牙 HFP，通话音频需要外部硬件。SDK 队列、UI、解码、无线与掉电持久化必须在客户目标板独立验证。
 
 应用代码采用 MIT，第三方代码/字体保留原许可，见 [THIRD_PARTY.md](THIRD_PARTY.md)。此许可不包含 万里畅行硬件 SDK 二进制及其头文件的再分发授权。
-
-## 离线地图
-
-根工程包含RVP1/RVZ1 矢量窗口接收、路线底图及 Wi-Fi 位置显示，见[离线地图接入](docs/OFFLINE_MAPS.md)。使用本工程要求的匹配 SDK 包，按前面的导入步骤成套安装头文件、静态库与元数据。
 
 吞吐、帧率和重连表现需在目标硬件上测量。见[验证记录](docs/VALIDATION.md)。
 

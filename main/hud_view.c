@@ -50,22 +50,3 @@ void terminal_hud_draw(uint16_t *p,unsigned width,unsigned height,const moto_hud
     snprintf(value,sizeof value,"%lu min",(unsigned long)((hud->remaining_s+59)/60));
     text(p,w,h,w/2,h-38*scale,w-24,scale,value,muted);
 }
-
-void terminal_hud_map_overlay(uint16_t *p,unsigned width,unsigned height,const moto_hud *hud,
-    bool fresh,bool night,bool positioned,bool complete){
-    if(!p||!hud||width<320||height<200||width>2048||height>2048)return;
-    int w=(int)width,h=(int)height,scale=w>=800?2:1,bar=44*scale;
-    uint16_t bg=rgb(night?0x101419:0xf3f5f6),ink=rgb(night?0xf4f6f8:0x1c242c);
-    int footer=positioned&&complete?0:36*scale;
-    for(int y=0;y<h;y++)if(y<bar||y>=h-footer)for(int x=0;x<w;x++)p[y*w+x]=bg;
-    char value[200];
-    if(fresh){char dist[32];distance(dist,sizeof dist,hud->distance_m);
-        const char *action=action_text(hud->action);
-        snprintf(value,sizeof value,"%s  %s  %s",dist,action,hud->next_road[0]?hud->next_road:hud->road);
-    }else snprintf(value,sizeof value,"等待导航更新");
-    text(p,w,h,16,10*scale,w-16,scale,value,ink);
-    if(footer){
-        const char *status=!positioned?"定位已暂停":"底图未缓存";
-        text(p,w,h,16,h-28*scale,w-16,scale,status,ink);
-    }
-}

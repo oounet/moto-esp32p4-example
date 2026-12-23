@@ -20,12 +20,6 @@ Keep port contexts alive through teardown. Copy event data and connection, sessi
 
 Only application, BSP, examples, tests and notices are public. Proprietary SDK headers/archives stay in ignored vendor storage. Never copy SDK src/ports or device-specific provisioning data into the repository.
 
-## 地图数据 / Map data
-
-根工程由 SDK owner 线程接收认证 TCP 地图包；完整校验后，在互斥量内替换显示数据。显示任务持锁读取，回调复制 Wi-Fi 路线与位置；导航结束清理内存。地图不包含 SDK 私有实现。
-
-The SDK owner receives authenticated map transfers. Validated maps replace display state under a mutex; Wi-Fi route and position events are copied. Navigation end clears temporary memory. See [integration](OFFLINE_MAPS.en.md).
-
 ## 无线通道 / Wireless channels
 
 AP 在启动时提供 DHCP，UDP 5000 用于发现、TCP 5004 承载主业务 TLS。BLE 配对引导与 Android 通知 / iOS ANCS 使用独立辅助 SDK/TLS 实例；两个实例在同一 owner 线程串行执行，共享持久化 owner 快照。蓝牙断开不终止主导航，业务断开不主动清理通知会话。UI 的 Wi-Fi / 蓝牙图标分别读取真实认证状态。两枚图标使用相同的 24 px 几何尺寸、2 px 线宽与状态色；未连接显示灰色斜线。公开参考仪表不内置无线图标，由 framebuffer 叠加层统一绘制一组；自定义仪表若自行绘制，仅在全屏视频/HUD 页面启用叠加层，首页小地图预览不重复叠加。
@@ -56,9 +50,9 @@ Each TCP listener allows four pending handshakes so an incomplete SYN from an at
 
 ## 网络所有权 / Network ownership
 
-根工程通过硬件 SDK 的 `moto_network` 管理主会话、镜像和 UDP 发现。驱动提供就绪状态、网络代次和接口地址。地图任务独立调度。在同一端口只保留一个监听者。
+根工程通过硬件 SDK 的 `moto_network` 管理主会话、镜像和 UDP 发现。驱动提供就绪状态、网络代次和接口地址。在同一端口只保留一个监听者。
 
-The application uses `moto_network` for the primary session, mirror and UDP discovery. Drivers supply readiness, generation and interface address. Map transfers run separately. Keep one listener per port.
+The application uses `moto_network` for the primary session, mirror and UDP discovery. Drivers supply readiness, generation and interface address. Keep one listener per port.
 
 ## 感应解锁 / Proximity unlock
 
@@ -80,6 +74,6 @@ Android callbacks copy `moto_notification` through `moto_event_get_notification`
 
 ### 任务与存储 / Task and storage
 
-每个 BLE 槽有 8 KiB 发送环。两条 Wi-Fi 连接直接使用网络端口，不分配 BLE 环。首次启动读一次 NVS 中的 35 或 67 字节记录，提交成功后更新共享快照。连接代次变化、会话关闭或截止时间已到时，丢弃旧回执。队列满时保留原结果，下一轮仅重试提交。矢量板使用 `commit_vector`，保留通道版本 25 和矢量能力 38。
+每个 BLE 槽有 8 KiB 发送环。两条 Wi-Fi 连接直接使用网络端口，不分配 BLE 环。首次启动读一次 NVS 中的 35 或 67 字节记录，提交成功后更新共享快照。连接代次变化、会话关闭或截止时间已到时，丢弃旧回执。队列满时保留原结果，下一轮仅重试提交。
 
-Each BLE slot has an 8 KiB TX ring. The two Wi-Fi channels write directly to the network port. Boot reads the 35- or 67-byte record once. Only a committed write updates the shared snapshot. Discard receipts on generation change, closure or expiry. Retry only the saved result on backpressure. Vector-only maps use `commit_vector` with transport key 25 and vector capabilities at 38.
+Each BLE slot has an 8 KiB TX ring. The two Wi-Fi channels write directly to the network port. Boot reads the 35- or 67-byte record once. Only a committed write updates the shared snapshot. Discard receipts on generation change, closure or expiry. Retry only the saved result on backpressure.

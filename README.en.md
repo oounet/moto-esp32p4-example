@@ -4,7 +4,7 @@
 
 A board application for JC1060P470C_I_W_Y, JD9165 1024×600, ESP32-P4 + ESP32-C6. Wi-Fi pairing, navigation/mirroring reception, HUD, notifications and instrument switching have board adapters. Vehicle telemetry remains visibly DEMO data.
 
-**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r29 / ABI 9 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
+**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r36 / ABI 13 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
 
 This repository is an optional hardware example. For an existing firmware project, start with `examples/device` in the hardware SDK and [First connection](https://oou.net/en/docs/quick-start).
 
@@ -41,7 +41,7 @@ After checking your board, wiring, partition layout and backup, use your serial 
 
 ## Code guide
 
-`main/` uses public session APIs of the hardware SDK for connection handoff, mirroring, maps and video. See [architecture](docs/ARCHITECTURE.md) and the [feature map](docs/FEATURES.en.md).
+`main/` uses public session APIs of the hardware SDK for connection handoff, mirroring and video. See [architecture](docs/ARCHITECTURE.md) and the [feature map](docs/FEATURES.en.md).
 
 ## Validation and licensing
 
@@ -53,10 +53,6 @@ python3 tools/audit_public.py
 See [validation](docs/VALIDATION.md). The public UI uses native LVGL widgets and redistributable fonts; original dashboard artwork and system-font derivatives are excluded. P4/C6 does not provide Classic Bluetooth HFP; call audio requires external hardware. Validate radio, rendering, storage and power-loss behavior on your board.
 
 Application code is MIT; third-party files retain their licenses in [THIRD_PARTY.md](THIRD_PARTY.md). The license does not grant redistribution rights to Infinite Ride hardware SDK headers or binaries.
-
-## Offline maps
-
-The root project includes RVP1/RVZ1 vector-window reception and route/Wi-Fi position rendering. See [Offline maps](docs/OFFLINE_MAPS.en.md). Use the SDK package required by this project and import matching headers, archives and metadata together as described above.
 
 Measure throughput, frame rate and reconnection on the target hardware. See [validation](docs/VALIDATION.md).
 

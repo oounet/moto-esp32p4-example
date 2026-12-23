@@ -2,7 +2,7 @@
 
 [English](PROXIMITY_UNLOCK.en.md)
 
-根工程使用 ABI 9 核心接口。型号授权 `vehicle.proximity.unlock`（bit 11），收到并验证签名配置后生效。本地支持位不能授予云端权限。
+根工程使用 ABI 13 核心接口。型号授权 `vehicle.proximity.unlock`（bit 11），收到并验证签名配置后生效。本地支持位不能授予云端权限。
 
 ## 感应解锁
 

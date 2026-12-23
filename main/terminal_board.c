@@ -3,7 +3,6 @@
 #include "ui/wireless_icons.h"
 #include "notice_view.h"
 #include "hud_view.h"
-#include "route_map_store.h"
 #include "media_session.h"
 #include "instrument_frame.h"
 #include "moto/ancs.h"
@@ -334,18 +333,18 @@ bool terminal_board_overlay_changed(void) {
     static unsigned previous_links;
     unsigned links = moto_terminal_wifi_connected() | (moto_terminal_bluetooth_connected() << 1);
     bool links_changed = links != previous_links; previous_links = links;
-    static uint64_t previous_route;
-    static bool previous_fresh, previous_route_visible;
+    static uint64_t previous_hud;
+    static bool previous_fresh, previous_hud_visible;
     terminal_notice current = {0};
     xSemaphoreTake(mutex, portMAX_DELAY);
     int64_t now = esp_timer_get_time()/1000;
     if (now < state.notice.until && !(state.pin_visible && now < state.pin_until)) current = state.notice;
-    bool route_visible=navigation_active && !(state.pin_visible && now<state.pin_until) && !terminal_video_visible();
+    bool hud_visible=navigation_active && !(state.pin_visible && now<state.pin_until) && !terminal_video_visible();
     bool fresh=state.hud_valid && now<state.hud_until;
-    bool navigation_changed=route_visible!=previous_route_visible || (route_visible && (previous_route!=hud_generation || previous_fresh!=fresh));
-    previous_route=hud_generation;previous_fresh=fresh;previous_route_visible=route_visible;
+    bool navigation_changed=hud_visible!=previous_hud_visible || (hud_visible && (previous_hud!=hud_generation || previous_fresh!=fresh));
+    previous_hud=hud_generation;previous_fresh=fresh;previous_hud_visible=hud_visible;
     xSemaphoreGive(mutex);
-    bool changed = links_changed || terminal_map_changed() || navigation_changed || memcmp(&previous, &current, sizeof current) != 0;
+    bool changed = links_changed || navigation_changed || memcmp(&previous, &current, sizeof current) != 0;
     previous = current;
     return changed;
 }
@@ -385,12 +384,7 @@ void terminal_board_overlay(uint16_t *pixels, unsigned width, unsigned height) {
     draw_hud=state.hud;
     bool fresh=state.hud_valid && now<state.hud_until, night=state.night;
     xSemaphoreGive(mutex);
-    if(draw){
-        bool position_fresh=false,complete=false;
-        if(terminal_map_draw(pixels,width,height,night,&position_fresh,&complete))
-            terminal_hud_map_overlay(pixels,width,height,&draw_hud,fresh,night,position_fresh,complete);
-        else terminal_hud_draw(pixels,width,height,&draw_hud,fresh,night);
-    }
+    if (draw) terminal_hud_draw(pixels,width,height,&draw_hud,fresh,night);
     if (visible) terminal_notice_draw(pixels, width, height, &copy);
     draw_links(pixels,width,height);
 }

@@ -10,15 +10,15 @@ module = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(module)
 class ImportSafety(unittest.TestCase):
     def test_rejects_old_abi_and_imports_matching_package(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for abi, revision, vector, resume in [(8, 29, True, 1), (9, 28, True, 1), (9, 29, False, 1), (9, 29, True, 0), (9, 29, True, 1)]:
+            for abi, revision, has_radio, resume in [(12, 36, True, 1), (13, 35, True, 1), (13, 36, False, 1), (13, 36, True, 0), (13, 36, True, 1)]:
                 files = {path: b'' for path in [
                     'include/moto/device.h', 'include/moto/sdk.h', 'include/moto/proximity.h',
                     'include/moto/network.h', 'include/moto/network_socket.h',
-                    'include/moto/radio.h', 'components/moto_prebuilt/CMakeLists.txt',
+                    'components/moto_prebuilt/CMakeLists.txt',
                     'lib/esp32p4-idf5.5.4/libmoto_sdk.a']}
-                if vector: files['include/moto/vector_map.h'] = b''
+                if has_radio: files['include/moto/radio.h'] = b''
                 files['BUILD_INFO.json'] = json.dumps({'distribution': 'binary-only',
-                    'target': 'esp32p4', 'idf_version': '5.5.4', 'abi': abi, 'package_revision': revision, 'sdk_version': '1.0.0', 'first_pair_refresh': 1, 'device_runtime': 1, 'pairing_records': 1, 'mirror_resume': resume, 'device_mirror': 1, 'audio_server': 1, 'seat_control': 1, 'capability_negotiation': 1, 'route_vector_version': 1}).encode()
+                    'target': 'esp32p4', 'idf_version': '5.5.4', 'abi': abi, 'package_revision': revision, 'sdk_version': '1.0.0', 'first_pair_refresh': 1, 'device_runtime': 1, 'pairing_records': 1, 'mirror_resume': resume, 'device_mirror': 1, 'audio_server': 1, 'seat_control': 1, 'capability_negotiation': 1}).encode()
                 sums = ''.join(hashlib.sha256(data).hexdigest() + '  ' + path + '\n'
                                for path, data in files.items())
                 archive = Path(tmp) / f'abi{abi}-revision{revision}.zip'
@@ -26,15 +26,15 @@ class ImportSafety(unittest.TestCase):
                     for path, data in files.items(): z.writestr('pkg/' + path, data)
                     z.writestr('pkg/SHA256SUMS', sums)
                 destination = Path(tmp) / f'sdk{abi}-revision{revision}'
-                if abi == 8:
-                    with self.assertRaisesRegex(ValueError, 'ABI 9'):
+                if abi == 12:
+                    with self.assertRaisesRegex(ValueError, 'ABI 13'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
-                elif revision < 29 or not resume:
-                    with self.assertRaisesRegex(ValueError, 'revision 29'):
+                elif revision < 36 or not resume:
+                    with self.assertRaisesRegex(ValueError, 'revision 36'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
-                elif not vector:
+                elif not has_radio:
                     with self.assertRaisesRegex(ValueError, 'Unexpected SDK payload'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
