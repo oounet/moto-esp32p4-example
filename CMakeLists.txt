@@ -6,7 +6,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/check_sdk.cmake")
 set(SDKCONFIG_DEFAULTS "${MOTO_SDK_DIR}/components/moto_prebuilt/sdkconfig.defaults;${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
 set(EXTRA_COMPONENT_DIRS "${MOTO_SDK_DIR}/components/moto_prebuilt")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(moto_p4_example VERSION 0.1.0)
+# OTA compares the version embedded in the image to the signed manifest.
+set(PROJECT_VER "0.1.0" CACHE STRING "Firmware version (major.minor.patch)")
+project(moto_p4_example VERSION ${PROJECT_VER})
 
 # Scope the SIMD memory-capability fix to tinyH264's precompiled allocator calls.
 # Keep the managed download intact and rebuild the derived archive when it changes.

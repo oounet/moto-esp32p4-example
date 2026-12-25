@@ -4,7 +4,7 @@
 
 A board application for JC1060P470C_I_W_Y, JD9165 1024×600, ESP32-P4 + ESP32-C6. Wi-Fi pairing, navigation/mirroring reception, HUD, notifications and instrument switching have board adapters. Vehicle telemetry remains visibly DEMO data.
 
-**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r36 / ABI 13 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
+**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r38 / ABI 14 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
 
 This repository is an optional hardware example. For an existing firmware project, start with `examples/device` in the hardware SDK and [First connection](https://oou.net/en/docs/quick-start).
 
@@ -39,6 +39,13 @@ The header declares `static const uint8_t moto_license_trust_key[65]`, containin
 
 After checking your board, wiring, partition layout and backup, use your serial port with `idf.py -p PORT flash monitor`; an existing compatible partition layout can use `app-flash`. These commands write hardware; builds/tests never flash automatically.
 
+## Bench OTA
+
+1. Use 16 MiB flash. Each app slot (`ota_0` and `ota_1`) holds `0x7F0000` bytes. Back up the board and check the layout before replacing the factory layout. Flash the bootloader, partition table, initial OTA data and app together.
+2. Provision a new `MOTOLIC2` license and pair again. The app stores these records under `license_v2` and `license_auth_v2`, leaving the old license intact. Keep the platform license verification key in the firmware.
+3. On an isolated bench with stable power, enable `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` and `CONFIG_MOTO_BENCH_OTA` in `idf.py menuconfig` for both images. Bench OTA is off by default. Replace `allow` in `main/terminal_ota.c` with actual parking and power checks before vehicle use.
+4. If the board runs `0.1.0`, build the next image with `idf.py -DPROJECT_VER=0.1.1 build`. Upload `build/moto_p4_example.bin` for hardware `JC1060-ESP32-P4-C6` and version `0.1.1`. Run a [single-vehicle update](https://oou.net/en/docs/ota) over the primary Wi-Fi connection. After reboot, check the running version and the confirmed installation on the platform.
+
 ## Code guide
 
 `main/` uses public session APIs of the hardware SDK for connection handoff, mirroring and video. See [architecture](docs/ARCHITECTURE.md) and the [feature map](docs/FEATURES.en.md).
@@ -58,4 +65,4 @@ Measure throughput, frame rate and reconnection on the target hardware. See [val
 
 ## Resources, storage and service
 
-This application stores a 67-byte `license_auth` record. See [persistence](https://oou.net/en/docs/persistence), [resources](https://oou.net/en/docs/resources-and-porting) and [operations](https://oou.net/en/operations).
+This application stores a 67-byte `license_auth_v2` record. See [persistence](https://oou.net/en/docs/persistence), [resources](https://oou.net/en/docs/resources-and-porting) and [operations](https://oou.net/en/operations).

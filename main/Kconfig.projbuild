@@ -3,7 +3,14 @@ menu "Moto production provisioning"
         bool "Enable optional USB License provisioning endpoint"
         default y
         help
-            Disable when manufacturing preloads license_v1 in NVS or supplies
+            Disable when manufacturing preloads license_v2 in NVS or supplies
             another transport using factory_license_install. Verification is
             always required regardless of the provisioning transport.
+    config MOTO_BENCH_OTA
+        bool "Enable signed A/B updates on an isolated bench"
+        depends on BOOTLOADER_APP_ROLLBACK_ENABLE
+        default n
+        help
+            For a stationary development board with stable external power only.
+            Replace the bench policy with real vehicle interlocks before deployment.
 endmenu

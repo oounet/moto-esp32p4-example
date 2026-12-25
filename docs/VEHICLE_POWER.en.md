@@ -2,7 +2,7 @@
 
 [中文](VEHICLE_POWER.md)
 
-Model authorization grants `vehicle.power.control` (bit 12) through verified signed configuration. Use matching ABI 13 headers and archives.
+Model authorization grants `vehicle.power.control` (bit 12) through verified signed configuration. Use matching ABI 14 headers and archives.
 
 ## Vehicle power
 

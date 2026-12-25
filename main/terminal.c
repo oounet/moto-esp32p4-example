@@ -1,4 +1,5 @@
 #include "terminal_board.h"
+#include "terminal_ota.h"
 #include "terminal_video.h"
 #include "ancs_adapter.h"
 /* moto-sdk BLE/TLS reference adapter, with JC1060 P4/C6 board hooks. */
@@ -167,9 +168,9 @@ static void simulate_vehicle(void) {
 }
 static int persist_auth(void *user, const moto_pairing_auth *auth) {
     (void)user;
-    uint8_t record[67]; /* v2: retain rollback compatibility with deployed firmware. */
+    uint8_t record[67]; /* Pair only with the current license generation. */
     if (moto_pairing_encode(auth, record, sizeof record) != MOTO_OK) return -1;
-    esp_err_t result = nvs_set_blob(storage, "license_auth", record, sizeof record);
+    esp_err_t result = nvs_set_blob(storage, "license_auth_v2", record, sizeof record);
     if (result == ESP_OK) result = nvs_commit(storage);
     memset(record, 0, sizeof record);
     if (result == ESP_OK) shared_auth = *auth;
@@ -177,7 +178,7 @@ static int persist_auth(void *user, const moto_pairing_auth *auth) {
 }
 static bool load_auth(moto_pairing_auth *auth) {
     uint8_t record[67] = {0}; size_t size = sizeof record;
-    esp_err_t result = nvs_get_blob(storage, "license_auth", record, &size);
+    esp_err_t result = nvs_get_blob(storage, "license_auth_v2", record, &size);
     if (result == ESP_ERR_NVS_NOT_FOUND) size = 0;
     bool ok = (result == ESP_ERR_NVS_NOT_FOUND || result == ESP_OK) &&
               moto_pairing_decode(record, size, auth) == MOTO_OK;
@@ -379,6 +380,7 @@ static void on_tick(struct ble_npl_event *event) {
             ble_gap_terminate(peer->conn, BLE_ERR_REM_USER_CONN_TERM);
     }
     poll_wifi();
+    terminal_ota_poll();
     atomic_store(&wifi_connected, moto_authenticated(sdk));
     atomic_store(&bluetooth_connected, active && moto_authenticated(active->sdk));
     terminal_ancs_tick(active && moto_authenticated(active->sdk));
@@ -491,9 +493,10 @@ static void on_host_reset(int reason) {
     ESP_LOGW(TAG, "BLE host reset reason=%d", reason);
 }
 
-static bool load_credentials(void) {
+static bool load_credentials(moto_license *out) {
     moto_license license;
     if(factory_license_load(&license))return false;
+    *out = license;
     snprintf(device_id,sizeof device_id,"%s",license.terminal_id);
     snprintf(identity,sizeof identity,"%s",license.identity);
     snprintf(model_code,sizeof model_code,"%s",license.model);
@@ -514,6 +517,7 @@ static bool create_peer(ble_peer *peer) {
     if (!peer->wifi) cfg.proximity = (moto_proximity_port){peer,proximity_load,proximity_save};
     cfg.mirror_auxiliary = peer==&mirror;
     cfg.mirror_control = peer==&business;
+    if (peer == &business) cfg.ota = terminal_ota_port();
     cfg.read_pairing_auth = read_auth;
     cfg.pairing_auth = shared_auth;
     const char *detail = NULL;
@@ -576,9 +580,11 @@ void p4_terminal_start(void) {
     bool video_ready = terminal_video_init();
     atomic_store(&decoder_ready, video_ready);
     ESP_LOGI(TAG, "BOARD_ADAPTERS_READY video=%d; awaiting device License", video_ready);
-    if (!load_credentials()) {
+    moto_license verified;
+    if (!load_credentials(&verified)) {
+        terminal_ota_reject_trial();
         hud_display_set_provisioning(true);
-        while (!load_credentials()) vTaskDelay(pdMS_TO_TICKS(200));
+        while (!load_credentials(&verified)) vTaskDelay(pdMS_TO_TICKS(200));
     }
     hud_display_set_provisioning(false);
     moto_config cfg = {0};
@@ -592,6 +598,8 @@ void p4_terminal_start(void) {
     cfg.instrument = terminal_board_instrument_port();
     cfg.pairing_pin = true; cfg.persist_pairing_auth = persist_auth;
     if (!load_auth(&cfg.pairing_auth)) {
+        moto_license_clear(&verified);
+        terminal_ota_reject_trial();
         ESP_LOGE(TAG, "Owner record unavailable, preserving NVS");
         return;
     }
@@ -602,6 +610,13 @@ void p4_terminal_start(void) {
     simulated_state.values[MOTO_POWER] = 1;
     cfg.ancs = true; cfg.ancs_ready = terminal_ancs_ready;
     cfg.notifications = true; cfg.calls = false; cfg.wifi_ota = false;
+    bool ota_ok = terminal_ota_init(&verified, cfg.hardware_revision, cfg.firmware_version);
+    moto_license_clear(&verified);
+    if (!ota_ok) {
+        terminal_ota_reject_trial();
+        ESP_LOGE(TAG, "OTA restore failed, preserving NVS");
+        return;
+    }
     base_config = cfg;
     peers[0].conn = peers[1].conn = BLE_HS_CONN_HANDLE_NONE;
     active = &peers[0]; assert(create_peer(active));
@@ -617,5 +632,10 @@ void p4_terminal_start(void) {
     net.primary=sdk;net.mirror=mirror.sdk;net.mirror_port=5005;
     network=moto_network_create(&net);
     assert(network);
+    if (!terminal_ota_boot(video_ready && network && fwver.major1 != 0)) {
+        terminal_ota_reject_trial();
+        ESP_LOGE(TAG, "OTA boot outcome unresolved");
+        return;
+    }
     atomic_store(&sdk_ready, true);
 }

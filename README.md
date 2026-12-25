@@ -4,7 +4,7 @@
 
 面向 JC1060P470C_I_W_Y / JD9165 1024×600 屏、ESP32-P4 + ESP32-C6 的完整应用参考。Wi-Fi 配对、导航/镜像接收、HUD、通知和仪表切换使用实际板级驱动；车辆数据始终标记 DEMO。
 
-**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r36 / ABI 13 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
+**本仓库开源应用与适配代码，万里畅行硬件 SDK 内部实现仍为闭源静态库。** 客户从接入团队取得 SDK 1.0.0 / r38 / ABI 14 / ESP-IDF 5.5.4 的二进制包和本设备授权。本仓库不包含 SDK 实现、二进制分发、设备授权或私钥。
 
 本仓库是可选的板级参考应用。接入已有固件时，从硬件 SDK 包内的 `examples/device` 和[首次连接](https://oou.net/zh/docs/quick-start)开始。
 
@@ -39,6 +39,13 @@ idf.py -DMOTO_LICENSE_TRUST_HEADER=/absolute/path/to/moto-license-trust.h build
 
 仅在确认板型、接线、原分区和备份后，使用自己的串口执行 `idf.py -p PORT flash monitor`；已有设备且分区相同时可只更新 `app-flash`。这些命令会写硬件，本项目的构建和测试不会自动执行它们。
 
+## 台架 OTA
+
+1. 使用 16 MiB Flash。`ota_0`、`ota_1` 各 `0x7F0000` 字节。旧板先备份并核对分区，再完整烧录引导程序、分区表、初始 OTA 数据和应用。只刷应用无法从单 factory 分区迁移。
+2. 使用新签发的 `MOTOLIC2` 授权并重新绑定。应用分别保存到 `license_v2` 和 `license_auth_v2`，不会覆盖旧授权。设备仍需预置平台授权验签公钥。
+3. 在独立台架上接稳定电源，运行 `idf.py menuconfig`，启用 `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` 和 `CONFIG_MOTO_BENCH_OTA`。后者默认关闭。当前固件和目标固件都需开启。实车必须把 `main/terminal_ota.c` 的 `allow` 换成真实驻车和供电判断。
+4. 当前版本为 `0.1.0` 时，运行 `idf.py -DPROJECT_VER=0.1.1 build`。上传 `build/moto_p4_example.bin`，硬件填 `JC1060-ESP32-P4-C6`，目标版本填 `0.1.1`。通过 Wi-Fi 主连接按[单车发布流程](https://oou.net/zh/docs/ota)验证。重启后核对设备运行版本和平台的安装确认结果。
+
 ## 代码导览
 
 `main/` 使用硬件 SDK 的公开会话接口，处理连接接管、镜像和视频。参见[架构](docs/ARCHITECTURE.md)与[功能表](docs/FEATURES.md)。
@@ -58,4 +65,4 @@ python3 tools/audit_public.py
 
 ## 资源、存储与售后
 
-本例使用 67 字节的 `license_auth` 记录。分区与掉电要求见[持久化](https://oou.net/zh/docs/persistence)。另见[资源评估](https://oou.net/zh/docs/resources-and-porting)和[管理与交付](https://oou.net/zh/operations)。
+本例使用 67 字节的 `license_auth_v2` 记录。分区与掉电要求见[持久化](https://oou.net/zh/docs/persistence)。另见[资源评估](https://oou.net/zh/docs/resources-and-porting)和[管理与交付](https://oou.net/zh/operations)。

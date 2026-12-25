@@ -15,9 +15,9 @@ python3 -m pip install -r tools/requirements.txt
 python3 tools/provision.py --port PORT
 ```
 
-把返回的 `hardwareId` 提供给签发团队，取得本机 512 字节 `.motolic` 与可信公钥头。工具不生成授权、不输出授权内容；不能拿其他设备授权代用。
+把返回的 `hardwareId` 提供给签发团队，取得本机 512 字节 `MOTOLIC2` 授权文件（`.motolic`） 与可信公钥头。工具不生成授权、不输出授权内容；不能拿其他设备授权代用。
 
-Send `hardwareId` to the provisioning team for a device-specific 512-byte `.motolic` and trusted public-key header. The tool neither signs nor prints licenses. Another device's license is not valid.
+Send `hardwareId` to the provisioning team for a device-specific 512-byte `MOTOLIC2` file (`.motolic`) and trusted public-key header. The tool neither signs nor prints licenses. Another device's license is not valid.
 
 ## 2. 配置验签信任 / Configure trust
 

@@ -2,7 +2,7 @@
 
 [English](VEHICLE_POWER.en.md)
 
-型号授权 `vehicle.power.control`（bit 12），收到并验证签名配置后生效。使用 ABI 13 配套头文件与静态库。
+型号授权 `vehicle.power.control`（bit 12），收到并验证签名配置后生效。使用 ABI 14 配套头文件与静态库。
 
 ## 车辆电源
 

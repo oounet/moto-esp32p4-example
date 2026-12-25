@@ -10,9 +10,9 @@ module = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(module)
 class ImportSafety(unittest.TestCase):
     def test_rejects_old_abi_and_imports_matching_package(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for abi, revision, has_radio, resume in [(12, 36, True, 1), (13, 35, True, 1), (13, 36, False, 1), (13, 36, True, 0), (13, 36, True, 1)]:
+            for abi, revision, has_radio, resume in [(13, 38, True, 1), (14, 37, True, 1), (14, 38, False, 1), (14, 38, True, 0), (14, 38, True, 1)]:
                 files = {path: b'' for path in [
-                    'include/moto/device.h', 'include/moto/sdk.h', 'include/moto/proximity.h',
+                    'include/moto/device.h', 'include/moto/ota_update.h', 'include/moto/sdk.h', 'include/moto/proximity.h',
                     'include/moto/network.h', 'include/moto/network_socket.h',
                     'components/moto_prebuilt/CMakeLists.txt',
                     'lib/esp32p4-idf5.5.4/libmoto_sdk.a']}
@@ -26,12 +26,12 @@ class ImportSafety(unittest.TestCase):
                     for path, data in files.items(): z.writestr('pkg/' + path, data)
                     z.writestr('pkg/SHA256SUMS', sums)
                 destination = Path(tmp) / f'sdk{abi}-revision{revision}'
-                if abi == 12:
-                    with self.assertRaisesRegex(ValueError, 'ABI 13'):
+                if abi == 13:
+                    with self.assertRaisesRegex(ValueError, 'ABI 14'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
-                elif revision < 36 or not resume:
-                    with self.assertRaisesRegex(ValueError, 'revision 36'):
+                elif revision < 38 or not resume:
+                    with self.assertRaisesRegex(ValueError, 'revision 38'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
                 elif not has_radio:

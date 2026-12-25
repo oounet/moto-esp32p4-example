@@ -24,7 +24,7 @@
 | 仪表风格切换 | [main/terminal_board.c](../main/terminal_board.c) / [main/ui/electric_ui.c](../main/ui/electric_ui.c) | 两种基础参考布局，显示完成后持久化确认 |
 | PNG 广告、一次播放 | [NVS](ADVERTISING.md) | 默认关闭，仅提供回执存储。需要 PNG 显示和安全状态判断 |
 | Wi-Fi 大文件 | — | 按业务用途独立接入任务传输 |
-| OTA 传输 | — | 未启用，需升级分区、校验与回滚 |
+| 台架 OTA | [main/terminal_ota.c](../main/terminal_ota.c) | 默认关闭。Wi-Fi 主连接、双分区、NVS 断点和试启动回滚 |
 | 联调与排障 | [tools/test_host.py](../tools/test_host.py) | 编译、内存/色彩/UI 算法检查；设备验收仍需实板 |
 
 ## 建议接入顺序
@@ -34,6 +34,6 @@
 3. 先 HUD 后视频，确认显示回执、停止与重连。
 4. 驱动存在后再开启通知、外部 HFP或音乐。
 5. 广告将 `examples/device/advertising.c` 连接 `ad_receipts.h` 和 PNG 显示，消费回执在播放前提交。NVS 例子保存 64 条持久回执，满时失败；量产需与服务端约定保留策略，解绑不得清回执。
-6. 量产还需签名清单校验、OTA 分区、持久化进度、非活动分区写入、启动校验和回滚。根工程 factory 分区不能直接用于量产 OTA。
+6. 台架升级步骤见 [README](../README.md)。量产前接入真实驻车与供电判断，验证断电恢复、启动验签和回滚。
 
 继续阅读[设备配置](PROVISIONING.md)、[架构](ARCHITECTURE.md)和[验证](VALIDATION.md)。

@@ -14,7 +14,7 @@ def main():
     payload = {'command': 'info'}
     if args.license:
         blob = args.license.read_bytes()
-        if len(blob) != 512: parser.error('Expected exactly 512 bytes')
+        if len(blob) != 512 or blob[:8] != b'MOTOLIC2': parser.error('Expected a 512-byte v2 license')
         payload = {'command': 'license', 'data': base64.b64encode(blob).decode('ascii')}
     try:
         import serial

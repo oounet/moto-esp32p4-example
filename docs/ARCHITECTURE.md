@@ -77,3 +77,9 @@ Android callbacks copy `moto_notification` through `moto_event_get_notification`
 每个 BLE 槽有 8 KiB 发送环。两条 Wi-Fi 连接直接使用网络端口，不分配 BLE 环。首次启动读一次 NVS 中的 35 或 67 字节记录，提交成功后更新共享快照。连接代次变化、会话关闭或截止时间已到时，丢弃旧回执。队列满时保留原结果，下一轮仅重试提交。
 
 Each BLE slot has an 8 KiB TX ring. The two Wi-Fi channels write directly to the network port. Boot reads the 35- or 67-byte record once. Only a committed write updates the shared snapshot. Discard receipts on generation change, closure or expiry. Retry only the saved result on backpressure.
+
+## 台架升级 / Bench OTA
+
+`terminal_ota.c` 只向 Wi-Fi 主会话注册升级端口。SDK 校验签名、保存断点并按长度校验镜像。适配层用 NVS 保存进度，只擦写备用分区。试启动检查授权、车主记录、视频和无线模块，核对运行镜像后才确认启动。如果确认后写入进度前断电，下次开机按引导程序状态和镜像重新确认结果。
+
+Only the primary Wi-Fi session owns the update port. The SDK verifies the manifest, tracks progress and hashes the exact image length. The adapter journals to NVS and writes only to the inactive slot. A trial checks credentials, the owner record, video, wireless firmware and the running image before committing. If power fails between boot confirmation and the journal write, the next boot reconciles the image and bootloader state.
