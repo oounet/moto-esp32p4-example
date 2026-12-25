@@ -155,6 +155,7 @@ static void simulate_vehicle(void) {
         simulated_state.values[MOTO_FAULT] = (now / 60000) % 2; /* active simulated fault count */
         uint32_t enabled=moto_enabled_capabilities(sdk);
         simulated_state.present = enabled & (MOTO_CAP(MOTO_LOCK)|MOTO_CAP(MOTO_VOLUME)|MOTO_CAP(MOTO_LIGHT)|MOTO_CAP(MOTO_BATTERY)|MOTO_CAP(MOTO_CHARGING)|MOTO_CAP(MOTO_MILEAGE)|MOTO_CAP(MOTO_FAULT)|MOTO_CAP(MOTO_POWER));
+        if (enabled & MOTO_CAP(MOTO_PROXIMITY_UNLOCK)) simulated_state.present |= MOTO_CAP(MOTO_LOCK);
         if(enabled & MOTO_CAP(MOTO_BATTERY))simulated_state.present|=MOTO_CAP(MOTO_RANGE_METRES);
         moto_result result = moto_report_vehicle_state(sdk, ++state_revision, &simulated_state);
         ESP_LOGI(TAG, "SIM_STATE revision=%" PRIu64 " soc=%" PRIu64 " range_m=%" PRIu64 " result=%d",
@@ -428,7 +429,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
         if (!peer->subscribed) {
             peer->subscribed = true;
             moto_result rc = peer->candidate ? moto_connect_candidate(peer->sdk, active->sdk, peer->generation)
-                                            : moto_connect(peer->sdk, peer->generation);
+                                            : moto_connect_gatt(peer->sdk, peer->generation, MOTO_GATT_LE);
             if (rc != MOTO_OK) peer->disconnect_requested = true;
         }
         break;
@@ -521,7 +522,7 @@ static bool create_peer(ble_peer *peer) {
     cfg.read_pairing_auth = read_auth;
     cfg.pairing_auth = shared_auth;
     const char *detail = NULL;
-    peer->sdk = moto_create_checked(&cfg, false, &detail);
+    peer->sdk = moto_create_checked(&cfg, true, &detail);
     if (!peer->sdk && detail) ESP_LOGE(TAG, "Core configuration: %s", detail);
     if (!peer->sdk) { moto_tls_destroy(peer->tls); peer->tls = NULL; return false; }
     return true;
@@ -604,7 +605,7 @@ void p4_terminal_start(void) {
         return;
     }
     shared_auth = cfg.pairing_auth;
-    /* The backend supplies all model capabilities and operation limits after owner authentication. */
+    /* Signed policy narrows the declared controls after owner authentication. */
     terminal_configure_board(&cfg, video_ready);
     simulated_state.values[MOTO_VOLUME] = 50;
     simulated_state.values[MOTO_POWER] = 1;

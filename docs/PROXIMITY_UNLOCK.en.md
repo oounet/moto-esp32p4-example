@@ -14,6 +14,8 @@ The SDK-local `MOTO_PROXIMITY_UNLOCK_TRIGGER` event (56) enters the control queu
 
 ## Entry points and acceptance
 
-Wire proximity through a separate core BLE instance as in the full application. Never complete BLE work through a Wi-Fi terminal handle. Reference lock state is DEMO; production requires a real actuator and controller-confirmed results. Report observed lock state in field 3, marking unavailable readings unknown.
+The BLE companion in this application handles pairing, notifications and proximity unlock. Complete proximity actions on their original BLE instance. The primary Wi-Fi connection reports vehicle state. With only the companion connected, the phone cannot subscribe to lock readings. For a Bluetooth-only instrument, start with the [single Bluetooth example](https://oou.net/en/docs/bluetooth-only).
+
+On an authenticated, authorized vehicle data connection, either manual lock control (bit 3) or proximity unlock (bit 11) permits subscribing to lock state (field 3). Proximity alone does not permit manual control. The reference uses DEMO values. In production, connect the actuator and wait for the controller to confirm the result. Report the observed lock state as 0 for unlocked, 1 for locked, or unknown if unavailable.
 
 See [validation](VALIDATION.md) for builds and host checks. Test calibration persistence, stale-session isolation, actual execution failures, timeouts, duplicate actions and phone background reconnection on hardware. Compilation does not establish physical unlocking. See [vehicle power](VEHICLE_POWER.en.md) for power commands.

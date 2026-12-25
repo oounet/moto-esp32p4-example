@@ -27,6 +27,8 @@ int main(void)
         assert((config.simulated_capabilities & MOTO_CAP(MOTO_LOCK)) != 0);
         assert((config.simulated_capabilities & MOTO_CAP(MOTO_SEAT_CONTROL)) != 0);
         assert((config.simulated_capabilities & MOTO_CAP(MOTO_DISPLAY)) == 0);
+        assert(config.supported_gatt == MOTO_GATT_LE && config.transports == 0);
+        assert(config.capabilities.controls[3].operations == 6 && config.capabilities.controls[3].minimum == 1);
         assert(!config.wifi && !config.wifi_ota);
         moto_destroy(sdk);
     }

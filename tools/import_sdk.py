@@ -48,9 +48,9 @@ def import_package(archive, destination):
             raise ValueError("Requires binary ESP32-P4 / IDF 5.5.4 / ABI 14 package")
         features = ('first_pair_refresh', 'device_runtime', 'pairing_records', 'seat_control', 'capability_negotiation', 'mirror_resume', 'device_mirror', 'audio_server')
         if (not re.fullmatch(r'1\.\d+\.\d+', str(info.get('sdk_version', '')))
-                or type(info.get('package_revision')) is not int or info['package_revision'] < 38
+                or type(info.get('package_revision')) is not int or info['package_revision'] < 39
                 or any(info.get(feature) != 1 for feature in features)):
-            raise ValueError("Requires hardware SDK 1.x / revision 38 or newer with capability negotiation, seat control and mirror recovery and audio; replace matching headers and archives")
+            raise ValueError("Requires hardware SDK 1.x / revision 39 or newer with capability negotiation, seat control and mirror recovery and audio; replace matching headers and archives")
         selected = {p for p in actual if p.startswith(('include/', 'lib/', 'components/moto_prebuilt/', 'third_party_notices/')) or p in {'BUILD_INFO.json', 'VALIDATION.json', 'THIRD_PARTY_NOTICES.txt'}}
         required = {'include/moto/device.h', 'include/moto/ota_update.h', 'include/moto/sdk.h', 'include/moto/proximity.h', 'include/moto/network.h', 'include/moto/network_socket.h', 'include/moto/radio.h', 'components/moto_prebuilt/CMakeLists.txt', 'lib/esp32p4-idf5.5.4/libmoto_sdk.a'}
         if not required <= selected or any(PurePosixPath(p).suffix in {'.c', '.cpp', '.py', '.motolic', '.pem', '.key'} for p in selected):

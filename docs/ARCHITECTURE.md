@@ -2,11 +2,11 @@
 
 ## 完整 P4 应用 / Full board application
 
-`app_main` 初始化 LCD 和 LVGL 所有者任务，再运行 `p4_terminal_start`。`terminal.c` 由 NimBLE host 串行调用 SDK 的公开 `moto_sdk/moto_tls` 接口；TCP 主实例负责业务，BLE 候选只认证并接管通知辅助连接。SDK 的实现来自 `libmoto_sdk.a`，不在应用目录中。
+`app_main` 初始化 LCD 和 LVGL 所有者任务，再运行 `p4_terminal_start`。`terminal.c` 由 NimBLE host 串行调用 SDK 的公开 `moto_sdk/moto_tls` 接口；Wi-Fi 主实例负责车况、手动控车、HUD 和投屏控制。BLE 辅助实例负责配对、通知和感应解锁。候选连接完成认证和接管后才能替代原 BLE 实例。SDK 的实现来自 `libmoto_sdk.a`，不在应用目录中。
 
 `terminal_board.c` 复制回调数据到有界状态/队列。LVGL 所有者任务独占所有 UI 调用；车辆任务的 DEMO 结果由 host 回报。`terminal_video.c` 独占重组、解码和视频代次；UDP 来源必须对应热点关联手机。LCD 实际显示后才回报帧呈现。ANCS 的完整 NimBLE 适配位于 `ancs_adapter.c`，解析实现来自 SDK 库。
 
-The full application serializes public core/TLS APIs on the NimBLE host. UI and decoder tasks own their resources and receive copied values. The TCP instance owns business traffic; BLE candidates authenticate only for notification companion handoff. Decoder completion is distinct from LCD presentation. Do not call core APIs concurrently or retain callback pointers.
+The full application serializes public core/TLS APIs on the NimBLE host. UI and decoder tasks own their resources and receive copied values. The primary Wi-Fi instance handles vehicle state, manual commands, HUD and projection control. The BLE companion handles pairing, notifications and proximity unlock. A candidate must authenticate and complete handoff before taking over the BLE role. Decoder completion is distinct from LCD presentation. Do not call core APIs concurrently or retain callback pointers.
 
 ## 生命周期 / Lifetime
 
@@ -22,9 +22,9 @@ Only application, BSP, examples, tests and notices are public. Proprietary SDK h
 
 ## 无线通道 / Wireless channels
 
-AP 在启动时提供 DHCP，UDP 5000 用于发现、TCP 5004 承载主业务 TLS。BLE 配对引导与 Android 通知 / iOS ANCS 使用独立辅助 SDK/TLS 实例；两个实例在同一 owner 线程串行执行，共享持久化 owner 快照。蓝牙断开不终止主导航，业务断开不主动清理通知会话。UI 的 Wi-Fi / 蓝牙图标分别读取真实认证状态。两枚图标使用相同的 24 px 几何尺寸、2 px 线宽与状态色；未连接显示灰色斜线。公开参考仪表不内置无线图标，由 framebuffer 叠加层统一绘制一组；自定义仪表若自行绘制，仅在全屏视频/HUD 页面启用叠加层，首页小地图预览不重复叠加。
+AP 在启动时提供 DHCP，UDP 5000 用于发现、TCP 5004 承载主业务 TLS。BLE 辅助 SDK/TLS 实例通过 `moto_connect_gatt` 登记实际的 LE 连接，负责配对引导、感应解锁和通知。iOS ANCS 由 `ancs_adapter.c` 单独订阅；两个实例在同一 owner 线程串行执行，共享持久化 owner 快照。蓝牙断开不终止主导航，业务断开不主动清理通知会话。UI 的 Wi-Fi / 蓝牙图标分别读取真实认证状态。两枚图标使用相同的 24 px 几何尺寸、2 px 线宽与状态色；未连接显示灰色斜线。公开参考仪表不内置无线图标，由 framebuffer 叠加层统一绘制一组；自定义仪表若自行绘制，仅在全屏视频/HUD 页面启用叠加层，首页小地图预览不重复叠加。
 
-The AP starts at boot. UDP 5000 provides discovery; TCP 5004 carries authenticated business traffic. Optional BLE bootstrap and Android notifications / iOS ANCS use a separate SDK/TLS instance. One owner thread serializes both instances and shared durable owner records. Each radio icon reflects its own authenticated connection. Both use 24 px geometry, a 2 px stroke and the same state colors; disconnected radios are gray with a slash. The public reference instrument has no embedded radio glyphs, so the framebuffer draws one pair. If a custom instrument draws its own pair, enable the overlay only for fullscreen video/HUD, not for an inset home preview. Video or bulk cleanup preserves the AP and primary listener.
+The AP starts at boot. UDP 5000 provides discovery; TCP 5004 carries authenticated business traffic. The BLE companion registers its LE connection with `moto_connect_gatt` for pairing, proximity unlock and notifications. `ancs_adapter.c` subscribes to iOS ANCS separately. One owner thread serializes both instances and shared durable owner records. Each radio icon reflects its own authenticated connection. Both use 24 px geometry, a 2 px stroke and the same state colors; disconnected radios are gray with a slash. The public reference instrument has no embedded radio glyphs, so the framebuffer draws one pair. If a custom instrument draws its own pair, enable the overlay only for fullscreen video/HUD, not for an inset home preview. Video or bulk cleanup preserves the AP and primary listener.
 
 ## iOS 镜像续期 / iOS mirror lease
 

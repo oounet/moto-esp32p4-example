@@ -4,9 +4,11 @@
 
 A board application for JC1060P470C_I_W_Y, JD9165 1024×600, ESP32-P4 + ESP32-C6. Wi-Fi pairing, navigation/mirroring reception, HUD, notifications and instrument switching have board adapters. Vehicle telemetry remains visibly DEMO data.
 
-**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r38 / ABI 14 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
+**The application and adapters are open source; Infinite Ride hardware SDK implementation remains in proprietary static libraries.** Obtain the SDK 1.0.0 / r39 / ABI 14 / ESP-IDF 5.5.4 binary package and your device's license from the integration team. No SDK implementation, SDK distribution, device license or private key is published here.
 
 This repository is an optional hardware example. For an existing firmware project, start with `examples/device` in the hardware SDK and [First connection](https://oou.net/en/docs/quick-start).
+
+This application uses Wi-Fi for vehicle state, manual control and projection. The BLE companion handles pairing, notifications and proximity unlock. For independent Bluetooth vehicle data, start with the [Bluetooth-only example](https://oou.net/en/docs/bluetooth-only). Both designs require owner authentication and model authorization.
 
 ## Before first connection
 
@@ -40,6 +42,8 @@ The header declares `static const uint8_t moto_license_trust_key[65]`, containin
 After checking your board, wiring, partition layout and backup, use your serial port with `idf.py -p PORT flash monitor`; an existing compatible partition layout can use `app-flash`. These commands write hardware; builds/tests never flash automatically.
 
 ## Bench OTA
+
+Check the backup and recovery path before migration. Downloading a legacy license again cannot convert it to `MOTOLIC2`. Stop until provisioning, binding and rollback to the old image are confirmed. The bench health check covers video, network and version information. Production validation must also cover boot signature and downgrade checks, actual vehicle interlocks, power, self-test failure and rollback after power loss.
 
 1. Use 16 MiB flash. Each app slot (`ota_0` and `ota_1`) holds `0x7F0000` bytes. Back up the board and check the layout before replacing the factory layout. Flash the bootloader, partition table, initial OTA data and app together.
 2. Provision a new `MOTOLIC2` license and pair again. The app stores these records under `license_v2` and `license_auth_v2`, leaving the old license intact. Keep the platform license verification key in the firmware.

@@ -10,7 +10,7 @@ module = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(module)
 class ImportSafety(unittest.TestCase):
     def test_rejects_old_abi_and_imports_matching_package(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for abi, revision, has_radio, resume in [(13, 38, True, 1), (14, 37, True, 1), (14, 38, False, 1), (14, 38, True, 0), (14, 38, True, 1)]:
+            for abi, revision, has_radio, resume in [(13, 39, True, 1), (14, 38, True, 1), (14, 39, False, 1), (14, 39, True, 0), (14, 39, True, 1)]:
                 files = {path: b'' for path in [
                     'include/moto/device.h', 'include/moto/ota_update.h', 'include/moto/sdk.h', 'include/moto/proximity.h',
                     'include/moto/network.h', 'include/moto/network_socket.h',
@@ -30,8 +30,8 @@ class ImportSafety(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'ABI 14'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
-                elif revision < 38 or not resume:
-                    with self.assertRaisesRegex(ValueError, 'revision 38'):
+                elif revision < 39 or not resume:
+                    with self.assertRaisesRegex(ValueError, 'revision 39'):
                         module.import_package(archive, destination)
                     self.assertFalse(destination.exists())
                 elif not has_radio:
